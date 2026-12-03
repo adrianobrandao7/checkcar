@@ -1,0 +1,74 @@
+
+require('dotenv').config();
+
+const express = require('express');
+const helmet = require('helmet');
+const path = require('path');
+
+const pool = require('./db/connection');
+
+const app = express();
+
+const PORT = process.env.PORT || 3000;
+
+// Middlewares
+app.use(helmet());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Arquivos públicos
+app.use(express.static(path.join(__dirname, '../public')));
+
+// Rota inicial da API
+app.get('/api/health', (req, res) => {
+    res.json({
+        status: 'online',
+        application: 'CHECKCAR',
+        timestamp: new Date()
+    });
+});
+
+// Teste de conexão com PostgreSQL
+app.get('/api/health/db', async (req, res) => {
+    try {
+        const result = await pool.query(
+            'SELECT NOW() AS horario, version() AS versao'
+        );
+
+        res.json({
+            status: 'connected',
+            database: 'checkcar_db',
+            horario: result.rows[0].horario,
+            versao: result.rows[0].versao
+        });
+
+    } catch (error) {
+        console.error('Erro ao consultar banco:', error);
+
+        res.status(500).json({
+            status: 'error',
+            message: 'Falha na conexão com o banco de dados.'
+        });
+    }
+});
+
+// Inicialização
+async function startServer() {
+    try {
+        await pool.query('SELECT 1');
+
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log('================================');
+            console.log('CHECKCAR iniciado com sucesso!');
+            console.log(`Servidor: http://localhost:${PORT}`);
+            console.log('PostgreSQL conectado!');
+            console.log('================================');
+        });
+
+    } catch (error) {
+        console.error('Falha ao iniciar CHECKCAR:', error);
+        process.exit(1);
+    }
+}
+
+startServer();
