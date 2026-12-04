@@ -31,14 +31,7 @@ async function login(req, res) {
 
         const usuario = resultado.rows[0];
 
-        // Verificar se o usuário está ativo
-        if (!usuario.ativo) {
-            return res.status(403).json({
-                mensagem: 'Usuário desativado. Entre em contato com o administrador.'
-            });
-        }
-
-        // Comparar senha com hash
+             // Comparar senha com hash (antes de qualquer outra informação)
         const senhaValida = await bcrypt.compare(senha, usuario.senha_hash);
 
         if (!senhaValida) {
@@ -47,6 +40,12 @@ async function login(req, res) {
             });
         }
 
+        // Só depois da senha correta informa se o usuário está desativado
+        if (!usuario.ativo) {
+            return res.status(403).json({
+                mensagem: 'Usuário desativado. Entre em contato com o administrador.'
+            });
+        }
         // Gerar token JWT
         const token = jwt.sign(
             {
