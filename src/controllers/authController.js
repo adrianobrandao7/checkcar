@@ -31,7 +31,7 @@ async function login(req, res) {
 
         const usuario = resultado.rows[0];
 
-             // Comparar senha com hash (antes de qualquer outra informação)
+        // Comparar senha com hash (antes de qualquer outra informação)
         const senhaValida = await bcrypt.compare(senha, usuario.senha_hash);
 
         if (!senhaValida) {
