@@ -1,6 +1,6 @@
 
 const express = require('express');
-const pool = require('../db/connection');
+const pool = require('../db');
 
 const {
     autenticar,
