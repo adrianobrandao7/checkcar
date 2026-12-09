@@ -9,6 +9,7 @@ const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const transportadoraRoutes = require('./routes/transportadoraRoutes');
 const veiculoRoutes = require('./routes/veiculoRoutes');
+const documentoRoutes = require('./routes/documentoRoutes');
 
 
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/transportadoras', transportadoraRoutes);
 app.use('/api/admin/veiculos', veiculoRoutes);
+app.use('/api/admin/documentos', documentoRoutes);
 
 // Arquivos públicos
 app.use(express.static(path.join(__dirname, '../public')));

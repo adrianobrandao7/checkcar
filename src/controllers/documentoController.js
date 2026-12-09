@@ -1,0 +1,337 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const pool = require('../db');
+
+// Pasta privada dos PDFs (fora de public, nunca servida pelo express.static)
+const PASTA_DOCUMENTOS = path.join(__dirname, '../../storage/documentos');
+
+const TIPOS = ['CRLV', 'LAUDO_TECNICO', 'LICENCA_VIAGEM', 'APOLICE'];
+
+// "Hoje" na data de Fortaleza, para o vencimento não virar um dia antes da hora
+const HOJE = "(NOW() AT TIME ZONE 'America/Fortaleza')::date";
+
+// Colunas devolvidas ao cliente (o caminho interno do arquivo não sai da API)
+const COLUNAS = `
+    d.id,
+    d.veiculo_id,
+    v.placa,
+    d.tipo,
+    to_char(d.data_emissao, 'YYYY-MM-DD') AS data_emissao,
+    to_char(d.data_validade, 'YYYY-MM-DD') AS data_validade,
+    d.arquivo_nome,
+    d.arquivo_tamanho,
+    d.situacao,
+    (d.data_validade - ${HOJE}) AS dias_para_vencer,
+    CASE
+        WHEN d.data_validade < ${HOJE} THEN 'VENCIDO'
+        WHEN d.data_validade <= ${HOJE} + 30 THEN 'A_VENCER'
+        ELSE 'EM_DIA'
+    END AS status_validade,
+    d.criado_em
+`;
+
+function idValido(id) {
+    return /^\d+$/.test(String(id));
+}
+
+// Aceita só datas reais no formato AAAA-MM-DD
+function dataValida(texto) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+        return false;
+    }
+
+    const data = new Date(`${texto}T00:00:00Z`);
+    return !Number.isNaN(data.getTime()) &&
+        data.toISOString().slice(0, 10) === texto;
+}
+
+// O multer entrega o nome do arquivo em latin1; converte para UTF-8
+function limparNomeOriginal(nome) {
+    const convertido = Buffer.from(String(nome || ''), 'latin1').toString('utf8');
+
+    return convertido
+        .replace(/[\\/\r\n\0]/g, '_')
+        .trim()
+        .slice(0, 255) || 'documento.pdf';
+}
+
+// GET /api/admin/documentos
+// Filtros opcionais: ?veiculo_id=1&tipo=CRLV&historico=true
+async function listar(req, res) {
+    try {
+        const { veiculo_id, tipo, historico } = req.query;
+        const condicoes = [];
+        const parametros = [];
+
+        if (veiculo_id !== undefined) {
+            if (!idValido(veiculo_id)) {
+                return res.status(400).json({ mensagem: 'Veículo inválido.' });
+            }
+
+            parametros.push(veiculo_id);
+            condicoes.push(`d.veiculo_id = $${parametros.length}`);
+        }
+
+        if (tipo !== undefined) {
+            if (!TIPOS.includes(tipo)) {
+                return res.status(400).json({ mensagem: 'Tipo de documento inválido.' });
+            }
+
+            parametros.push(tipo);
+            condicoes.push(`d.tipo = $${parametros.length}`);
+        }
+
+        // Por padrão só os vigentes; historico=true traz também os substituídos
+        if (historico !== 'true') {
+            condicoes.push("d.situacao = 'VIGENTE'");
+        }
+
+        const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+
+        const resultado = await pool.query(
+            `SELECT ${COLUNAS}
+             FROM documento d
+             JOIN veiculo v ON v.id = d.veiculo_id
+             ${where}
+             ORDER BY v.placa ASC, d.tipo ASC, d.data_validade DESC`,
+            parametros
+        );
+
+        return res.json(resultado.rows);
+
+    } catch (error) {
+        console.error('Erro ao listar documentos:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar documentos.'
+        });
+    }
+}
+
+// GET /api/admin/documentos/:id
+async function buscar(req, res) {
+    try {
+        const { id } = req.params;
+
+        if (!idValido(id)) {
+            return res.status(400).json({ mensagem: 'ID inválido.' });
+        }
+
+        const resultado = await pool.query(
+            `SELECT ${COLUNAS}
+             FROM documento d
+             JOIN veiculo v ON v.id = d.veiculo_id
+             WHERE d.id = $1`,
+            [id]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        return res.json(resultado.rows[0]);
+
+    } catch (error) {
+        console.error('Erro ao consultar documento:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar documento.'
+        });
+    }
+}
+
+// GET /api/admin/documentos/:id/arquivo  (?visualizar=true abre no navegador)
+async function baixar(req, res) {
+    try {
+        const { id } = req.params;
+
+        if (!idValido(id)) {
+            return res.status(400).json({ mensagem: 'ID inválido.' });
+        }
+
+        const resultado = await pool.query(
+            'SELECT arquivo_caminho, arquivo_nome FROM documento WHERE id = $1',
+            [id]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        const { arquivo_caminho, arquivo_nome } = resultado.rows[0];
+        const caminho = path.resolve(PASTA_DOCUMENTOS, arquivo_caminho);
+
+        // Garante que o caminho não escapa da pasta de documentos
+        if (!caminho.startsWith(path.resolve(PASTA_DOCUMENTOS) + path.sep)) {
+            console.error('Caminho de documento fora da pasta permitida:', id);
+            return res.status(500).json({ mensagem: 'Erro ao localizar o arquivo.' });
+        }
+
+        if (!fs.existsSync(caminho)) {
+            console.error('Arquivo do documento não encontrado em disco:', id);
+            return res.status(404).json({
+                mensagem: 'O arquivo deste documento não foi encontrado.'
+            });
+        }
+
+        if (req.query.visualizar === 'true') {
+            return res.sendFile(caminho, {
+                headers: {
+                    'Content-Type': 'application/pdf',
+                    'Content-Disposition': 'inline'
+                }
+            });
+        }
+
+        return res.download(caminho, arquivo_nome);
+
+    } catch (error) {
+        console.error('Erro ao baixar documento:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao baixar o documento.'
+        });
+    }
+}
+
+// POST /api/admin/documentos  (multipart/form-data)
+// Campos: veiculo_id, tipo, data_emissao, data_validade, arquivo (PDF)
+async function criar(req, res) {
+    let caminhoGravado = null;
+    let cliente = null;
+
+    try {
+        const corpo = req.body || {};
+        const veiculoId = String(corpo.veiculo_id || '').trim();
+        const tipo = String(corpo.tipo || '').trim();
+        const dataEmissao = String(corpo.data_emissao || '').trim();
+        const dataValidade = String(corpo.data_validade || '').trim();
+
+        if (!veiculoId || !tipo || !dataEmissao || !dataValidade) {
+            return res.status(400).json({
+                mensagem: 'Veículo, tipo, data de emissão e data de validade são obrigatórios.'
+            });
+        }
+
+        if (!req.file) {
+            return res.status(400).json({
+                mensagem: 'Envie o arquivo PDF no campo "arquivo".'
+            });
+        }
+
+        if (!idValido(veiculoId)) {
+            return res.status(400).json({ mensagem: 'Veículo inválido.' });
+        }
+
+        if (!TIPOS.includes(tipo)) {
+            return res.status(400).json({
+                mensagem: `Tipo inválido. Use: ${TIPOS.join(', ')}.`
+            });
+        }
+
+        if (!dataValida(dataEmissao) || !dataValida(dataValidade)) {
+            return res.status(400).json({
+                mensagem: 'Datas inválidas. Use o formato AAAA-MM-DD.'
+            });
+        }
+
+        if (dataValidade < dataEmissao) {
+            return res.status(400).json({
+                mensagem: 'A validade não pode ser anterior à emissão.'
+            });
+        }
+
+        // Confere o conteúdo: todo PDF real começa com "%PDF-"
+        if (req.file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
+            return res.status(400).json({
+                mensagem: 'O arquivo enviado não é um PDF válido.'
+            });
+        }
+
+        const veiculo = await pool.query(
+            'SELECT id FROM veiculo WHERE id = $1',
+            [veiculoId]
+        );
+
+        if (veiculo.rows.length === 0) {
+            return res.status(404).json({ mensagem: 'Veículo não encontrado.' });
+        }
+
+        // Grava o arquivo com nome aleatório, dentro da pasta do veículo
+        const caminhoRelativo = path.join(veiculoId, `${crypto.randomUUID()}.pdf`);
+        const caminhoAbsoluto = path.join(PASTA_DOCUMENTOS, caminhoRelativo);
+
+        await fs.promises.mkdir(path.dirname(caminhoAbsoluto), { recursive: true });
+        await fs.promises.writeFile(caminhoAbsoluto, req.file.buffer, { flag: 'wx' });
+        caminhoGravado = caminhoAbsoluto;
+
+        // Renovação: o vigente vira SUBSTITUIDO e o novo entra como VIGENTE
+        cliente = await pool.connect();
+        await cliente.query('BEGIN');
+
+        await cliente.query(
+            `UPDATE documento
+             SET situacao = 'SUBSTITUIDO',
+                 atualizado_em = CURRENT_TIMESTAMP
+             WHERE veiculo_id = $1 AND tipo = $2 AND situacao = 'VIGENTE'`,
+            [veiculoId, tipo]
+        );
+
+        const inserido = await cliente.query(
+            `INSERT INTO documento
+                (veiculo_id, tipo, data_emissao, data_validade,
+                 arquivo_caminho, arquivo_nome, arquivo_tamanho)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING id`,
+            [
+                veiculoId,
+                tipo,
+                dataEmissao,
+                dataValidade,
+                caminhoRelativo,
+                limparNomeOriginal(req.file.originalname),
+                req.file.size
+            ]
+        );
+
+        await cliente.query('COMMIT');
+
+        const documento = await pool.query(
+            `SELECT ${COLUNAS}
+             FROM documento d
+             JOIN veiculo v ON v.id = d.veiculo_id
+             WHERE d.id = $1`,
+            [inserido.rows[0].id]
+        );
+
+        return res.status(201).json({
+            mensagem: 'Documento cadastrado com sucesso.',
+            documento: documento.rows[0]
+        });
+
+    } catch (error) {
+        if (cliente) {
+            await cliente.query('ROLLBACK').catch(() => {});
+        }
+
+        // Se o banco falhou, não deixa o PDF órfão no disco
+        if (caminhoGravado) {
+            await fs.promises.unlink(caminhoGravado).catch(() => {});
+        }
+
+        console.error('Erro ao cadastrar documento:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao cadastrar documento.'
+        });
+
+    } finally {
+        if (cliente) {
+            cliente.release();
+        }
+    }
+}
+
+module.exports = {
+    listar,
+    buscar,
+    baixar,
+    criar
+};
