@@ -27,6 +27,10 @@ app.use(helmet({
         directives: {
             ...helmet.contentSecurityPolicy.getDefaultDirectives(),
             'script-src': ["'self'", 'https://cdn.jsdelivr.net'],
+                        // Só em desenvolvimento: o DevTools busca o mapa do Bootstrap no CDN
+            'connect-src': process.env.NODE_ENV === 'production'
+                ? ["'self'"]
+                : ["'self'", 'https://cdn.jsdelivr.net'],
             // Em desenvolvimento (http) não força HTTPS; em produção sim
             'upgrade-insecure-requests':
                 process.env.NODE_ENV === 'production' ? [] : null
