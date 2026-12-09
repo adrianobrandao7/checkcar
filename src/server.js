@@ -11,6 +11,8 @@ const transportadoraRoutes = require('./routes/transportadoraRoutes');
 const veiculoRoutes = require('./routes/veiculoRoutes');
 const documentoRoutes = require('./routes/documentoRoutes');
 const vistoriaRoutes = require('./routes/vistoriaRoutes');
+const alertaRoutes = require('./routes/alertaRoutes');
+const alertaService = require('./services/alertaService');
 
 
 const app = express();
@@ -28,6 +30,7 @@ app.use('/api/admin/transportadoras', transportadoraRoutes);
 app.use('/api/admin/veiculos', veiculoRoutes);
 app.use('/api/admin/documentos', documentoRoutes);
 app.use('/api/admin/vistorias', vistoriaRoutes);
+app.use('/api/admin/alertas', alertaRoutes);
 
 // Arquivos públicos
 app.use(express.static(path.join(__dirname, '../public')));
@@ -76,6 +79,7 @@ async function startServer() {
             console.log(`Servidor: http://localhost:${PORT}`);
             console.log('PostgreSQL conectado!');
             console.log('================================');
+            alertaService.iniciarAgendamento();
         });
 
     } catch (error) {
