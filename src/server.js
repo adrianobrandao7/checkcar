@@ -20,7 +20,19 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middlewares
-app.use(helmet());
+// Política de segurança de conteúdo: libera só o que o sistema usa
+// (Bootstrap via CDN; nada de scripts dentro das páginas)
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+            'script-src': ["'self'", 'https://cdn.jsdelivr.net'],
+            // Em desenvolvimento (http) não força HTTPS; em produção sim
+            'upgrade-insecure-requests':
+                process.env.NODE_ENV === 'production' ? [] : null
+        }
+    }
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
