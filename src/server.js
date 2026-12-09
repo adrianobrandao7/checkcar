@@ -7,6 +7,8 @@ const path = require('path');
 const pool = require('./db');
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const transportadoraRoutes = require('./routes/transportadoraRoutes');
+
 
 const app = express();
 
@@ -19,6 +21,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/transportadoras', transportadoraRoutes);
 
 // Arquivos públicos
 app.use(express.static(path.join(__dirname, '../public')));
