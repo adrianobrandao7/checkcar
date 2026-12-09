@@ -26,7 +26,9 @@ async function api(url, opcoes = {}) {
     // Sessão expirada fora da tela de login: volta para o login
     if (resposta.status === 401 && !window.location.pathname.endsWith('/login.html')) {
         window.location.href = '/login.html';
-        throw new Error('Sessão expirada. Entre novamente.');
+        const sessaoExpirada = new Error('Sessão expirada. Entre novamente.');
+        sessaoExpirada.status = 401;
+        throw sessaoExpirada;
     }
 
     let dados = null;

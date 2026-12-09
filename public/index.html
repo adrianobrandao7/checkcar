@@ -5,47 +5,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>CHECKCAR | Gestão de Frotas</title>
+    <title>Painel | CHECKCAR</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
+    <link href="/css/style.css" rel="stylesheet">
 </head>
 
-<body class="bg-light">
+<body class="app-carregando">
 
-    <main class="container py-5">
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-5 text-center">
+    <main id="conteudo" class="conteudo">
+        <h1 class="pagina-titulo">Painel</h1>
+        <p class="pagina-subtitulo" id="data-hoje"></p>
 
-                <h1 class="fw-bold">CHECKCAR</h1>
+        <div id="erro-painel" class="alert alert-danger d-none mt-4" role="alert"></div>
+        <button type="button" id="tentar-novamente" class="btn btn-outline-secondary btn-sm mt-2 d-none">
+            Tentar de novo
+        </button>
 
-                <p class="text-secondary">
-                    Gestão de Frotas e Documentação
-                </p>
-
-                <span class="badge bg-success">
-                    Aplicação funcionando
-                </span>
-
-                <hr class="my-4">
-
-                <p class="mb-2">
-                    Backend Node.js conectado.
-                </p>
-
-                <p class="text-success fw-semibold">
-                    PostgreSQL disponível.
-                </p>
-
+        <section class="bloco" aria-labelledby="titulo-situacao">
+            <div class="bloco-cabecalho">
+                <h2 id="titulo-situacao">Situação da frota</h2>
+                <span id="resumo-frota">Carregando...</span>
             </div>
-        </div>
+            <div class="situacao-corpo">
+                <div class="situacao-numeros">
+                    <div class="numero numero-vencido">
+                        <strong id="n-vencido">-</strong>
+                        <span>Vencidos</span>
+                    </div>
+                    <div class="numero numero-alerta">
+                        <strong id="n-alerta">-</strong>
+                        <span>Vencem em até 30 dias</span>
+                    </div>
+                    <div class="numero numero-ok">
+                        <strong id="n-ok">-</strong>
+                        <span>Em dia</span>
+                    </div>
+                    <div class="numero numero-pendente">
+                        <strong id="n-pendente">-</strong>
+                        <span>Sem cadastro</span>
+                    </div>
+                </div>
+
+                <div class="barra d-none" id="barra" role="img">
+                    <div class="barra-trecho barra-vencido" id="barra-vencido"></div>
+                    <div class="barra-trecho barra-alerta" id="barra-alerta"></div>
+                    <div class="barra-trecho barra-ok" id="barra-ok"></div>
+                    <div class="barra-trecho barra-pendente" id="barra-pendente"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bloco" aria-labelledby="titulo-atencao">
+            <div class="bloco-cabecalho">
+                <h2 id="titulo-atencao">Precisa de atenção</h2>
+                <span id="resumo-atencao"></span>
+            </div>
+            <ul class="atencao" id="lista-atencao"></ul>
+            <p class="lista-vazia" id="vazio-atencao">Carregando...</p>
+            <p class="lista-nota d-none" id="nota-atencao"></p>
+        </section>
     </main>
 
-    <script
-        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js">
-    </script>
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/util.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/menu.js"></script>
+    <script src="/js/painel.js"></script>
 </body>
 </html>
