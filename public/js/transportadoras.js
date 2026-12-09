@@ -78,7 +78,9 @@
                     </div>
                 </div>
                 <div class="c-contato">${contatos.join('')}</div>
-                <div class="c-veiculos">${quantidade} ${quantidade === 1 ? 'veículo' : 'veículos'}</div>
+                               <div class="c-veiculos">${quantidade > 0
+                    ? `<a href="/veiculos.html?transportadora_id=${escapar(t.id)}">${quantidade} ${quantidade === 1 ? 'veículo' : 'veículos'}</a>`
+                    : '0 veículos'}</div>
                 <div class="c-status">${selo}</div>
                 <div class="c-acoes">
                     <button type="button" class="btn btn-outline-secondary btn-sm"

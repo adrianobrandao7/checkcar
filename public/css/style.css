@@ -658,3 +658,31 @@ a.menu-link:hover {
         justify-content: flex-start;
     }
 }
+
+/* ===== Tela de veículos ===== */
+
+.filtro {
+    flex: 0 1 17rem;
+}
+
+.cadastros li.inativo .placa-mini {
+    opacity: 0.5;
+}
+
+.c-veiculos a {
+    color: var(--ck-azul);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.c-veiculos a:hover {
+    text-decoration: underline;
+}
+
+.campo-placa {
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}

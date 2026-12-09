@@ -4,7 +4,7 @@
             { rotulo: 'Painel', href: '/index.html', icone: 'bi-speedometer2', pronto: true },
             { rotulo: 'Alertas', href: '/alertas.html', icone: 'bi-bell', pronto: false },
             { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: true },
-            { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: false },
+            { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: true },
             { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: false },
             { rotulo: 'Vistorias', href: '/vistorias.html', icone: 'bi-clipboard-check', pronto: false }
         ]

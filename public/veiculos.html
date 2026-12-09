@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Veículos | CHECKCAR</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+
+<body class="app-carregando">
+
+    <main id="conteudo" class="conteudo">
+
+        <div class="pagina-cabecalho">
+            <div>
+                <h1 class="pagina-titulo">Veículos</h1>
+                <p class="pagina-subtitulo">A frota de cada transportadora.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="botao-novo">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Novo veículo
+            </button>
+        </div>
+
+        <div id="aviso-pagina" class="alert mt-4 d-none"></div>
+
+        <div class="barra-ferramentas">
+            <div class="d-flex flex-wrap gap-2 flex-grow-1">
+                <div class="busca">
+                    <label for="busca" class="visually-hidden">Buscar veículo</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="busca"
+                        placeholder="Buscar por placa, RENAVAM ou ARCE"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="filtro">
+                    <label for="filtro-transportadora" class="visually-hidden">Filtrar por transportadora</label>
+                    <select class="form-select" id="filtro-transportadora">
+                        <option value="">Todas as transportadoras</option>
+                    </select>
+                </div>
+            </div>
+            <span class="contagem-lista" id="contagem"></span>
+        </div>
+
+        <section class="bloco" aria-label="Lista de veículos">
+            <ul class="cadastros" id="lista"></ul>
+            <p class="lista-vazia" id="vazio">Carregando...</p>
+        </section>
+
+    </main>
+
+    <!-- Cadastro e edição -->
+    <div class="modal fade" id="modal-veiculo" tabindex="-1"
+        aria-labelledby="modal-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="form-veiculo" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 fw-bold" id="modal-titulo">Novo veículo</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Fechar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="aviso-form" class="alert alert-danger d-none" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label for="campo-transportadora" class="form-label">Transportadora</label>
+                        <select class="form-select" id="campo-transportadora" required></select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-5">
+                            <label for="campo-placa" class="form-label">Placa</label>
+                            <input type="text" class="form-control campo-placa" id="campo-placa"
+                                maxlength="8" placeholder="ABC1D23" autocomplete="off"
+                                autocapitalize="characters" spellcheck="false" required>
+                        </div>
+                        <div class="col-sm-7">
+                            <label for="campo-renavam" class="form-label">RENAVAM</label>
+                            <input type="text" class="form-control" id="campo-renavam"
+                                inputmode="numeric" maxlength="11" autocomplete="off" required>
+                        </div>
+                    </div>
+                    <div class="form-text mt-n2 mb-3">
+                        Placa no padrão antigo (ABC1234) ou Mercosul (ABC1D23).
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-5">
+                            <label for="campo-passageiros" class="form-label">Passageiros</label>
+                            <input type="number" class="form-control" id="campo-passageiros"
+                                inputmode="numeric" min="1" autocomplete="off" required>
+                        </div>
+                        <div class="col-sm-7">
+                            <label for="campo-arce" class="form-label">Número ARCE</label>
+                            <input type="text" class="form-control" id="campo-arce"
+                                maxlength="30" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="botao-salvar">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmação de ativar e desativar -->
+    <div class="modal fade" id="modal-status" tabindex="-1"
+        aria-labelledby="status-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 fw-bold" id="status-titulo"></h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="aviso-status" class="alert alert-danger d-none" role="alert"></div>
+                    <p class="mb-0" id="status-texto"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="status-confirmar"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/util.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/menu.js"></script>
+    <script src="/js/veiculos.js"></script>
+</body>
+</html>
