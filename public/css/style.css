@@ -1,0 +1,209 @@
+/* ===== CHECKCAR: base visual ===== */
+
+:root {
+    --ck-azul: #153E9B;
+    --ck-azul-hover: #0F3185;
+    --ck-azul-noite: #0C2566;
+    --ck-tinta: #12203A;
+    --ck-cinza: #5B6577;
+    --ck-linha: #DCE1EA;
+    --ck-fundo: #F4F6FA;
+
+    /* Cores de situação: só para status, nunca decorativas */
+    --ck-ok-fundo: #DDF3E8;
+    --ck-ok-texto: #0F5C3A;
+    --ck-alerta-fundo: #FCEFD2;
+    --ck-alerta-texto: #7A4A05;
+    --ck-vencido-fundo: #FBE0DC;
+    --ck-vencido-texto: #8F1D14;
+
+    /* Ajustes do Bootstrap */
+    --bs-body-font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --bs-body-color: var(--ck-tinta);
+    --bs-body-bg: var(--ck-fundo);
+    --bs-primary: var(--ck-azul);
+    --bs-primary-rgb: 21, 62, 155;
+    --bs-link-color: var(--ck-azul);
+    --bs-link-hover-color: var(--ck-azul-hover);
+    --bs-border-radius: 0.625rem;
+    --bs-border-radius-lg: 0.875rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--ck-azul);
+    --bs-btn-border-color: var(--ck-azul);
+    --bs-btn-hover-bg: var(--ck-azul-hover);
+    --bs-btn-hover-border-color: var(--ck-azul-hover);
+    --bs-btn-active-bg: var(--ck-azul-noite);
+    --bs-btn-active-border-color: var(--ck-azul-noite);
+    --bs-btn-disabled-bg: var(--ck-azul);
+    --bs-btn-disabled-border-color: var(--ck-azul);
+    --bs-btn-focus-shadow-rgb: 21, 62, 155;
+    font-weight: 700;
+}
+
+.form-label {
+    font-weight: 600;
+}
+
+.form-control:focus {
+    border-color: var(--ck-azul);
+    box-shadow: 0 0 0 0.25rem rgba(21, 62, 155, 0.2);
+}
+
+/* Selos de situação (usados no login e depois nas listas) */
+.selo {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.selo-ok {
+    background: var(--ck-ok-fundo);
+    color: var(--ck-ok-texto);
+}
+
+.selo-alerta {
+    background: var(--ck-alerta-fundo);
+    color: var(--ck-alerta-texto);
+}
+
+.selo-vencido {
+    background: var(--ck-vencido-fundo);
+    color: var(--ck-vencido-texto);
+}
+
+/* ===== Tela de login ===== */
+
+.login {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+
+.marca {
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+    margin: 0;
+}
+
+/* Lado esquerdo: a placa e o que o sistema acompanha */
+.login-vitrine {
+    background: var(--ck-azul-noite);
+    color: #E6ECFA;
+    padding: 2.5rem 3.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.vitrine-centro {
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
+}
+
+.placa {
+    background: #FFFFFF;
+    color: #111111;
+    border: 2px solid #0A0F1C;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.placa-faixa {
+    background: #1741B8;
+    color: #FFFFFF;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.35em;
+    padding: 0.3rem 0;
+}
+
+.placa-caracteres {
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    font-weight: 700;
+    font-size: clamp(3.5rem, 7vw, 5.5rem);
+    line-height: 1;
+    text-align: center;
+    letter-spacing: 0.06em;
+    padding: 0.6rem 0 0.8rem;
+}
+
+.situacoes {
+    list-style: none;
+    margin: 2rem 0 0;
+    padding: 0;
+}
+
+.situacoes li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.situacoes li:last-child {
+    border-bottom: 0;
+}
+
+.vitrine-texto {
+    max-width: 26rem;
+    margin: 0;
+    color: #B9C6E4;
+    line-height: 1.6;
+}
+
+/* Lado direito: o formulário */
+.login-painel {
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+}
+
+.login-form-area {
+    width: 100%;
+    max-width: 24rem;
+}
+
+.login-form-area h1 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.25rem;
+}
+
+.texto-apoio {
+    color: var(--ck-cinza);
+    margin-bottom: 1.75rem;
+}
+
+.marca-mobile {
+    color: var(--ck-azul);
+    margin-bottom: 2rem;
+}
+
+@media (max-width: 991.98px) {
+    .login {
+        grid-template-columns: 1fr;
+    }
+
+    .login-vitrine {
+        display: none;
+    }
+
+    .login-painel {
+        align-items: flex-start;
+        padding-top: 3rem;
+    }
+}
