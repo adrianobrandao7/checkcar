@@ -3,7 +3,7 @@
         ADMIN_SUPER: [
             { rotulo: 'Painel', href: '/index.html', icone: 'bi-speedometer2', pronto: true },
             { rotulo: 'Alertas', href: '/alertas.html', icone: 'bi-bell', pronto: false },
-            { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: false },
+            { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: true },
             { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: false },
             { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: false },
             { rotulo: 'Vistorias', href: '/vistorias.html', icone: 'bi-clipboard-check', pronto: false }
@@ -20,8 +20,8 @@
                 `<i class="bi ${item.icone}" aria-hidden="true"></i><span>${item.rotulo}</span>`;
 
             if (!item.pronto) {
-                return `<li><span class="menu-link em-breve" aria-disabled="true">${miolo}` +
-                    '<small class="menu-breve">em breve</small></span></li>';
+                return `<li><span class="menu-link em-breve" aria-disabled="true" title="Em breve">${miolo}` +
+                    '<span class="visually-hidden">(em breve)</span></span></li>';
             }
 
             const ativo = item.href === caminho;

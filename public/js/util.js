@@ -37,3 +37,53 @@ function descreverValidade(dias) {
 
     return `Vence em ${dias} dia${dias === 1 ? '' : 's'}`;
 }
+
+// Só os números de um texto
+function apenasDigitos(texto) {
+    return String(texto ?? '').replace(/\D/g, '');
+}
+
+// Minúsculas e sem acento, para a busca
+function normalizar(texto) {
+    return String(texto ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+}
+
+// 11222333000181 vira 11.222.333/0001-81 (também enquanto digita)
+function formatarCnpj(valor) {
+    return apenasDigitos(valor)
+        .slice(0, 14)
+        .replace(/^(\d{2})(\d)/, '$1.$2')
+        .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+        .replace(/\.(\d{3})(\d)/, '.$1/$2')
+        .replace(/(\d{4})(\d)/, '$1-$2');
+}
+
+// 85999998888 vira (85) 99999-8888 (também enquanto digita)
+function formatarWhatsapp(valor) {
+    const d = apenasDigitos(valor);
+
+    if (d.length > 11) {
+        return d;
+    }
+
+    if (d.length === 0) {
+        return '';
+    }
+
+    if (d.length <= 2) {
+        return `(${d}`;
+    }
+
+    if (d.length <= 6) {
+        return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    }
+
+    if (d.length <= 10) {
+        return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    }
+
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}

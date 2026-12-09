@@ -544,3 +544,117 @@ a.menu-link:hover {
         text-align: left;
     }
 }
+
+/* ===== Telas de cadastro (listas, busca, ações) ===== */
+
+.pagina-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.barra-ferramentas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-top: 1.5rem;
+}
+
+.busca {
+    position: relative;
+    flex: 1 1 16rem;
+    max-width: 26rem;
+}
+
+.busca i {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ck-cinza);
+    pointer-events: none;
+}
+
+.busca input {
+    padding-left: 2.5rem;
+}
+
+.contagem-lista {
+    color: var(--ck-cinza);
+    font-size: 0.875rem;
+}
+
+.cadastros {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.cadastros li {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 2.2fr) minmax(0, 1.8fr) 6.5rem 5.5rem auto;
+    grid-template-areas: "nome contato veiculos status acoes";
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--ck-linha);
+}
+
+.cadastros li:last-child {
+    border-bottom: 0;
+}
+
+.cadastros li.inativo .item-titulo {
+    color: var(--ck-cinza);
+}
+
+.c-nome { grid-area: nome; }
+.c-contato { grid-area: contato; }
+.c-veiculos { grid-area: veiculos; color: var(--ck-cinza); font-size: 0.875rem; }
+.c-status { grid-area: status; }
+.c-acoes { grid-area: acoes; display: flex; gap: 0.5rem; justify-content: flex-end; }
+
+.item-sub span + span {
+    margin-left: 0.9rem;
+}
+
+.contato {
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.contato i {
+    color: var(--ck-cinza);
+    margin-right: 0.25rem;
+}
+
+.contato a {
+    color: var(--ck-tinta);
+    text-decoration: none;
+}
+
+.contato a:hover {
+    color: var(--ck-azul);
+    text-decoration: underline;
+}
+
+@media (max-width: 991.98px) {
+    .cadastros li {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "nome nome"
+            "contato contato"
+            "veiculos status"
+            "acoes acoes";
+        padding: 1rem;
+    }
+
+    .c-acoes {
+        justify-content: flex-start;
+    }
+}
