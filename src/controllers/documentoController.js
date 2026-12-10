@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const pool = require('../db');
+const { removerArquivo, removerPastaSeVazia } = require('../services/arquivoService');
+const { gerarAlertas } = require('../services/alertaService');
 
 // Pasta privada dos PDFs (fora de public, nunca servida pelo express.static)
 const PASTA_DOCUMENTOS = path.join(__dirname, '../../storage/documentos');
@@ -294,6 +296,11 @@ async function criar(req, res) {
 
         await cliente.query('COMMIT');
 
+                // O PDF já está registrado: a partir daqui um erro não pode mais apagá-lo
+        caminhoGravado = null;
+
+        await atualizarAlertas();
+
         const documento = await pool.query(
             `SELECT ${COLUNAS}
              FROM documento d
@@ -471,13 +478,268 @@ async function resumo(req, res) {
     }
 }
 
+// Recalcula os alertas logo após uma alteração (sem esperar as 06:00)
+async function atualizarAlertas() {
+    try {
+        await gerarAlertas();
+    } catch (error) {
+        console.error('[alertas] Falha ao atualizar após alteração:', error.message);
+    }
+}
 
+// Remove os alertas de uma validade que deixou de valer para o item
+// (só se nenhum documento vigente do mesmo tipo ainda usa essa data)
+async function limparAlertasAntigos(cliente, veiculoId, tipo, dataValidade) {
+    await cliente.query(
+        `DELETE FROM alerta
+         WHERE veiculo_id = $1
+           AND tipo = $2
+           AND data_vencimento = $3
+           AND NOT EXISTS (
+               SELECT 1 FROM documento d
+               WHERE d.veiculo_id = $1
+                 AND d.tipo = $2
+                 AND d.situacao = 'VIGENTE'
+                 AND d.data_validade = $3
+           )`,
+        [veiculoId, tipo, dataValidade]
+    );
+}
+
+// PUT /api/admin/documentos/:id  (multipart/form-data)
+// Campos: data_emissao, data_validade e, para trocar o PDF, arquivo
+async function atualizar(req, res) {
+    let cliente = null;
+    let novoCaminho = null;     // PDF novo (caminho completo), apagado se o banco falhar
+    let antigoRelativo = null;  // PDF substituído, apagado só depois do COMMIT
+
+    try {
+        const { id } = req.params;
+
+        if (!idValido(id)) {
+            return res.status(400).json({ mensagem: 'ID inválido.' });
+        }
+
+        const corpo = req.body || {};
+        const dataEmissao = String(corpo.data_emissao || '').trim();
+        const dataValidade = String(corpo.data_validade || '').trim();
+
+        if (!dataEmissao || !dataValidade) {
+            return res.status(400).json({
+                mensagem: 'Data de emissão e data de validade são obrigatórias.'
+            });
+        }
+
+        if (!dataValida(dataEmissao) || !dataValida(dataValidade)) {
+            return res.status(400).json({
+                mensagem: 'Datas inválidas. Use o formato AAAA-MM-DD.'
+            });
+        }
+
+        if (dataValidade < dataEmissao) {
+            return res.status(400).json({
+                mensagem: 'A validade não pode ser anterior à emissão.'
+            });
+        }
+
+        // Todo PDF real começa com "%PDF-"
+        if (req.file && req.file.buffer.subarray(0, 5).toString('latin1') !== '%PDF-') {
+            return res.status(400).json({
+                mensagem: 'O arquivo enviado não é um PDF válido.'
+            });
+        }
+
+        cliente = await pool.connect();
+        await cliente.query('BEGIN');
+
+        const atual = await cliente.query(
+            `SELECT veiculo_id, tipo, arquivo_caminho,
+                    to_char(data_validade, 'YYYY-MM-DD') AS data_validade
+             FROM documento
+             WHERE id = $1
+             FOR UPDATE`,
+            [id]
+        );
+
+        if (atual.rows.length === 0) {
+            await cliente.query('ROLLBACK');
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        const doc = atual.rows[0];
+        let caminhoRelativo = doc.arquivo_caminho;
+        let nome = null;
+        let tamanho = null;
+
+        if (req.file) {
+            caminhoRelativo = path.join(String(doc.veiculo_id), `${crypto.randomUUID()}.pdf`);
+            novoCaminho = path.join(PASTA_DOCUMENTOS, caminhoRelativo);
+
+            await fs.promises.mkdir(path.dirname(novoCaminho), { recursive: true });
+            await fs.promises.writeFile(novoCaminho, req.file.buffer, { flag: 'wx' });
+
+            nome = limparNomeOriginal(req.file.originalname);
+            tamanho = req.file.size;
+            antigoRelativo = doc.arquivo_caminho;
+        }
+
+        await cliente.query(
+            `UPDATE documento SET
+                data_emissao = $1,
+                data_validade = $2,
+                arquivo_caminho = $3,
+                arquivo_nome = COALESCE($4, arquivo_nome),
+                arquivo_tamanho = COALESCE($5, arquivo_tamanho),
+                atualizado_em = CURRENT_TIMESTAMP
+             WHERE id = $6`,
+            [dataEmissao, dataValidade, caminhoRelativo, nome, tamanho, id]
+        );
+
+        if (dataValidade !== doc.data_validade) {
+            await limparAlertasAntigos(cliente, doc.veiculo_id, doc.tipo, doc.data_validade);
+        }
+
+        await cliente.query('COMMIT');
+
+        // O banco confirmou: o PDF novo agora é o registrado
+        novoCaminho = null;
+
+        if (antigoRelativo) {
+            await removerArquivo(antigoRelativo);
+        }
+
+        await atualizarAlertas();
+
+        const documento = await pool.query(
+            `SELECT ${COLUNAS}
+             FROM documento d
+             JOIN veiculo v ON v.id = d.veiculo_id
+             WHERE d.id = $1`,
+            [id]
+        );
+
+        return res.json({
+            mensagem: 'Documento atualizado com sucesso.',
+            documento: documento.rows[0]
+        });
+
+    } catch (error) {
+        if (cliente) {
+            await cliente.query('ROLLBACK').catch(() => {});
+        }
+
+        // Se o banco falhou, não deixa o PDF novo órfão no disco
+        if (novoCaminho) {
+            await fs.promises.unlink(novoCaminho).catch(() => {});
+        }
+
+        console.error('Erro ao atualizar documento:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao atualizar documento.'
+        });
+
+    } finally {
+        if (cliente) {
+            cliente.release();
+        }
+    }
+}
+
+// DELETE /api/admin/documentos/:id
+// Apaga o documento e o PDF. Se era o vigente, o anterior do mesmo tipo volta a valer.
+async function excluir(req, res) {
+    let cliente = null;
+
+    try {
+        const { id } = req.params;
+
+        if (!idValido(id)) {
+            return res.status(400).json({ mensagem: 'ID inválido.' });
+        }
+
+        cliente = await pool.connect();
+        await cliente.query('BEGIN');
+
+        const atual = await cliente.query(
+            `SELECT veiculo_id, tipo, situacao, arquivo_caminho,
+                    to_char(data_validade, 'YYYY-MM-DD') AS data_validade
+             FROM documento
+             WHERE id = $1
+             FOR UPDATE`,
+            [id]
+        );
+
+        if (atual.rows.length === 0) {
+            await cliente.query('ROLLBACK');
+            return res.status(404).json({ mensagem: 'Documento não encontrado.' });
+        }
+
+        const doc = atual.rows[0];
+
+        await cliente.query('DELETE FROM documento WHERE id = $1', [id]);
+
+        let promovido = null;
+
+        if (doc.situacao === 'VIGENTE') {
+            const anterior = await cliente.query(
+                `UPDATE documento
+                 SET situacao = 'VIGENTE',
+                     atualizado_em = CURRENT_TIMESTAMP
+                 WHERE id = (
+                     SELECT id FROM documento
+                     WHERE veiculo_id = $1 AND tipo = $2 AND situacao = 'SUBSTITUIDO'
+                     ORDER BY id DESC
+                     LIMIT 1
+                 )
+                 RETURNING to_char(data_validade, 'YYYY-MM-DD') AS data_validade`,
+                [doc.veiculo_id, doc.tipo]
+            );
+
+            promovido = anterior.rows[0] || null;
+        }
+
+        await limparAlertasAntigos(cliente, doc.veiculo_id, doc.tipo, doc.data_validade);
+
+        await cliente.query('COMMIT');
+
+        // Os PDFs só são apagados depois de o banco confirmar
+        await removerArquivo(doc.arquivo_caminho);
+        await removerPastaSeVazia(doc.veiculo_id);
+        await atualizarAlertas();
+
+        console.log(`[documentos] Documento ${id} (${doc.tipo}) excluído pelo usuário ${req.usuario.id}.`);
+
+        return res.json({
+            mensagem: promovido
+                ? 'Documento excluído. O anterior, com validade em ' +
+                  `${promovido.data_validade.split('-').reverse().join('/')}, voltou a ser o vigente.`
+                : 'Documento excluído.'
+        });
+
+    } catch (error) {
+        if (cliente) {
+            await cliente.query('ROLLBACK').catch(() => {});
+        }
+
+        console.error('Erro ao excluir documento:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao excluir documento.'
+        });
+
+    } finally {
+        if (cliente) {
+            cliente.release();
+        }
+    }
+}
 
 
 module.exports = {
     listar,
     buscar,
     baixar,
-    criar, 
-    resumo
+    criar,
+    resumo,
+    atualizar,
+    excluir
 };

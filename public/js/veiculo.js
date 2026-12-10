@@ -75,9 +75,13 @@
                     <div>Validade ${escapar(formatarData(d.data_validade))}</div>
                     <small>${escapar(d.arquivo_nome)}</small>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                     ${linkArquivo(d, 'Ver', true)}
                     ${linkArquivo(d, 'Baixar', false)}
+                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                        data-acao="editar" data-id="${escapar(d.id)}">Editar</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                        data-acao="excluir" data-id="${escapar(d.id)}">Excluir</button>
                 </div>
             </li>`).join('');
 
@@ -112,11 +116,15 @@
                     <div><dt>Emissão</dt><dd>${escapar(formatarData(vigente.data_emissao))}</dd></div>
                     <div><dt>Validade</dt><dd>${escapar(formatarData(vigente.data_validade))}</dd></div>
                 </dl>
-                <div class="cartao-acoes">
+                                <div class="cartao-acoes">
                     ${linkArquivo(vigente, 'Ver', true)}
                     ${linkArquivo(vigente, 'Baixar', false)}
                     <button type="button" class="btn btn-primary btn-sm"
                         data-acao="enviar" data-tipo="${tipo}">Renovar</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                        data-acao="editar" data-id="${escapar(vigente.id)}">Editar</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                        data-acao="excluir" data-id="${escapar(vigente.id)}">Excluir</button>
                 </div>
                 <p class="dica-arrastar">Para renovar, arraste um PDF para este quadro.</p>`;
         } else {
@@ -396,18 +404,205 @@
         el('campo-emissao').focus();
     });
 
+    // ----- Editar -----
+
+    const modalEditar = new bootstrap.Modal(el('modal-editar'));
+    let editandoId = null;
+
+    function avisoEditar(texto) {
+        const caixa = el('aviso-editar');
+
+        caixa.textContent = texto || '';
+        caixa.classList.toggle('d-none', !texto);
+    }
+
+    function abrirEdicao(id) {
+        const d = documentos.find((item) => item.id === id);
+
+        if (!d) {
+            return;
+        }
+
+        editandoId = id;
+
+        el('form-editar').reset();
+        el('editar-titulo').textContent = `Editar ${NOMES_ITEM[d.tipo]}`;
+        el('editar-arquivo-atual').textContent =
+            `${d.arquivo_nome} (${formatarTamanho(d.arquivo_tamanho)})`;
+        el('editar-emissao').value = d.data_emissao;
+        el('editar-validade').value = d.data_validade;
+        el('editar-aviso-anterior').classList.toggle('d-none', d.situacao === 'VIGENTE');
+
+        avisoEditar('');
+        modalEditar.show();
+    }
+
+    el('form-editar').addEventListener('submit', async (evento) => {
+        evento.preventDefault();
+        avisoEditar('');
+
+        if (!editandoId) {
+            return;
+        }
+
+        const emissao = el('editar-emissao').value;
+        const validade = el('editar-validade').value;
+        const arquivo = el('editar-arquivo').files[0];
+
+        if (!emissao || !validade) {
+            avisoEditar('Preencha a data de emissão e a data de validade.');
+            return;
+        }
+
+        if (validade < emissao) {
+            avisoEditar('A validade não pode ser anterior à emissão.');
+            return;
+        }
+
+        if (arquivo) {
+            const problema = validarArquivo(arquivo);
+
+            if (problema) {
+                avisoEditar(problema);
+                return;
+            }
+        }
+
+        const corpo = new FormData();
+
+        corpo.append('data_emissao', emissao);
+        corpo.append('data_validade', validade);
+
+        if (arquivo) {
+            corpo.append('arquivo', arquivo);
+        }
+
+        const botao = el('editar-salvar');
+        let resposta;
+
+        botao.disabled = true;
+        botao.textContent = 'Salvando...';
+
+        try {
+            resposta = await api(`/api/admin/documentos/${editandoId}`, {
+                method: 'PUT',
+                body: corpo
+            });
+        } catch (erro) {
+            avisoEditar(erro.message);
+            return;
+        } finally {
+            botao.disabled = false;
+            botao.textContent = 'Salvar alterações';
+        }
+
+        editandoId = null;
+        modalEditar.hide();
+        avisarPagina(resposta.mensagem, 'success');
+        carregar();
+
+        if (window.atualizarContadorAlertas) {
+            window.atualizarContadorAlertas();
+        }
+    });
+
+    el('modal-editar').addEventListener('shown.bs.modal', () => {
+        el('editar-emissao').focus();
+    });
+
+    // ----- Excluir -----
+
+    const modalExcluirDoc = new bootstrap.Modal(el('modal-excluir-doc'));
+    let alvoExclusao = null;
+
+    function pedirExclusao(id) {
+        const d = documentos.find((item) => item.id === id);
+
+        if (!d) {
+            return;
+        }
+
+        alvoExclusao = id;
+
+        const nome = NOMES_ITEM[d.tipo];
+        const base = `O documento ${nome} com validade em ${formatarData(d.data_validade)} ` +
+            `(${d.arquivo_nome}) será apagado.`;
+        let consequencia;
+
+        if (d.situacao === 'VIGENTE') {
+            const anterior = documentos
+                .filter((x) => x.tipo === d.tipo && x.situacao !== 'VIGENTE')
+                .sort((a, b) => Number(b.id) - Number(a.id))[0];
+
+            consequencia = anterior
+                ? `O anterior, com validade em ${formatarData(anterior.data_validade)}, volta a ser o vigente.`
+                : `O veículo ficará sem ${nome} cadastrado.`;
+        } else {
+            consequencia = 'O documento vigente não é afetado.';
+        }
+
+        el('excluir-doc-titulo').textContent = `Excluir ${nome}`;
+        el('excluir-doc-texto').textContent = `${base} ${consequencia}`;
+        el('excluir-doc-confirmar').disabled = false;
+        el('excluir-doc-confirmar').textContent = 'Excluir documento';
+        el('aviso-excluir-doc').classList.add('d-none');
+        modalExcluirDoc.show();
+    }
+
+    el('excluir-doc-confirmar').addEventListener('click', async () => {
+        if (!alvoExclusao) {
+            return;
+        }
+
+        const botao = el('excluir-doc-confirmar');
+        let resposta;
+
+        botao.disabled = true;
+        botao.textContent = 'Excluindo...';
+
+        try {
+            resposta = await api(`/api/admin/documentos/${alvoExclusao}`, { method: 'DELETE' });
+        } catch (erro) {
+            el('aviso-excluir-doc').textContent = erro.message;
+            el('aviso-excluir-doc').classList.remove('d-none');
+            botao.disabled = false;
+            botao.textContent = 'Excluir documento';
+            return;
+        }
+
+        alvoExclusao = null;
+        modalExcluirDoc.hide();
+        avisarPagina(resposta.mensagem, 'success');
+        carregar();
+
+        if (window.atualizarContadorAlertas) {
+            window.atualizarContadorAlertas();
+        }
+    });
+
+    el('modal-excluir-doc').addEventListener('hidden.bs.modal', () => {
+        alvoExclusao = null;
+    });
+
+
     // ----- Clique no quadro: abre o seletor de arquivo -----
 
     el('cartoes').addEventListener('click', (evento) => {
-        const botao = evento.target.closest('button[data-acao="enviar"]');
+        const botao = evento.target.closest('button[data-acao]');
 
         if (!botao) {
             return;
         }
 
-        tipoSeletor = botao.dataset.tipo;
-        el('seletor-arquivo').value = '';
-        el('seletor-arquivo').click();
+        if (botao.dataset.acao === 'enviar') {
+            tipoSeletor = botao.dataset.tipo;
+            el('seletor-arquivo').value = '';
+            el('seletor-arquivo').click();
+        } else if (botao.dataset.acao === 'editar') {
+            abrirEdicao(botao.dataset.id);
+        } else if (botao.dataset.acao === 'excluir') {
+            pedirExclusao(botao.dataset.id);
+        }
     });
 
     el('seletor-arquivo').addEventListener('change', (evento) => {
@@ -485,7 +680,7 @@
     if (!/^\d+$/.test(veiculoId)) {
         window.sessaoPronta.then(() => {
             avisarPagina('Veículo não informado. Volte para a lista de documentos.', 'danger');
-        }).catch(() => {});
+        }).catch(() => { });
     } else {
         window.sessaoPronta
             .then((usuario) => {
@@ -493,6 +688,6 @@
                     carregar();
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }
 })();

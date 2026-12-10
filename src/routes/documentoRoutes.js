@@ -13,5 +13,7 @@ router.get('/resumo', documentoController.resumo);
 router.get('/:id', documentoController.buscar);
 router.get('/:id/arquivo', documentoController.baixar);
 router.post('/', receberPdf, documentoController.criar);
+router.put('/:id', receberPdf, documentoController.atualizar);
+router.delete('/:id', documentoController.excluir);
 
 module.exports = router;
