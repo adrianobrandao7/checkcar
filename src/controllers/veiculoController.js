@@ -1,5 +1,6 @@
 const pool = require('../db');
 const { removerArquivo, removerPastaSeVazia } = require('../services/arquivoService');
+const { textoLike, lerPaginacao, lerTexto } = require('../utils/busca');
 
 // Limite de passageiros aceito no cadastro (altere aqui se precisar)
 const MAX_PASSAGEIROS = 100;
@@ -400,8 +401,98 @@ async function excluir(req, res) {
         }
     }
 }
+
+
+// GET /api/admin/veiculos/busca
+// Filtros: ?busca=&transportadora_id=&situacao=ATIVO|INATIVO&pagina=&limite=
+async function pesquisar(req, res) {
+    try {
+        const { pagina, limite } = lerPaginacao(req.query);
+        const busca = lerTexto(req.query.busca);
+        const transportadoraId = lerTexto(req.query.transportadora_id, 20);
+        const situacao = lerTexto(req.query.situacao, 10);
+
+        if (transportadoraId && !idValido(transportadoraId)) {
+            return res.status(400).json({ mensagem: 'Transportadora inválida.' });
+        }
+
+        if (situacao && !['ATIVO', 'INATIVO'].includes(situacao)) {
+            return res.status(400).json({ mensagem: 'Situação inválida.' });
+        }
+
+        const condicoes = [];
+        const parametros = [];
+
+        if (transportadoraId) {
+            parametros.push(transportadoraId);
+            condicoes.push(`v.transportadora_id = $${parametros.length}`);
+        }
+
+        if (situacao) {
+            condicoes.push(situacao === 'ATIVO' ? 'v.ativo = TRUE' : 'v.ativo = FALSE');
+        }
+
+        if (busca) {
+            const partes = [];
+            const placa = busca.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const digitos = busca.replace(/\D/g, '');
+
+            parametros.push(textoLike(busca));
+            partes.push(`t.nome ILIKE $${parametros.length}`);
+            partes.push(`v.numero_arce ILIKE $${parametros.length}`);
+
+            if (placa) {
+                parametros.push(textoLike(placa));
+                partes.push(`v.placa ILIKE $${parametros.length}`);
+            }
+
+            if (digitos) {
+                parametros.push(textoLike(digitos));
+                partes.push(`v.renavam LIKE $${parametros.length}`);
+            }
+
+            condicoes.push(`(${partes.join(' OR ')})`);
+        }
+
+        const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+
+        parametros.push(limite, (pagina - 1) * limite);
+        const posLimite = parametros.length - 1;
+        const posOffset = parametros.length;
+
+        const resultado = await pool.query(
+            `SELECT v.*,
+                    t.nome AS transportadora_nome,
+                    COUNT(*) OVER()::int AS total
+             FROM veiculo v
+             JOIN transportadora t ON t.id = v.transportadora_id
+             ${where}
+             ORDER BY v.ativo DESC, v.placa ASC
+             LIMIT $${posLimite} OFFSET $${posOffset}`,
+            parametros
+        );
+
+        const total = resultado.rows.length > 0 ? resultado.rows[0].total : 0;
+
+        return res.json({
+            total,
+            pagina,
+            limite,
+            veiculos: resultado.rows.map(({ total: _total, ...veiculo }) => veiculo)
+        });
+
+    } catch (error) {
+        console.error('Erro ao pesquisar veículos:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar veículos.'
+        });
+    }
+}
+
+
 module.exports = {
     listar,
+    pesquisar,
     buscar,
     criar,
     atualizar,

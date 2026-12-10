@@ -1,5 +1,6 @@
 const pool = require('../db');
 const { HOJE, ITENS_VIGENTES, gerarAlertas } = require('../services/alertaService');
+const { textoLike, lerPaginacao, lerTexto } = require('../utils/busca');
 
 const NOMES = {
     CRLV: 'CRLV',
@@ -216,8 +217,105 @@ async function gerar(req, res) {
     }
 }
 
+// GET /api/admin/alertas/busca
+// Filtros: ?busca=&transportadora_id=&tipo=&nao_lidos=true&pagina=&limite=
+async function pesquisar(req, res) {
+    try {
+        const { pagina, limite } = lerPaginacao(req.query);
+        const busca = lerTexto(req.query.busca);
+        const transportadoraId = lerTexto(req.query.transportadora_id, 20);
+        const tipo = lerTexto(req.query.tipo, 20);
+
+        if (transportadoraId && !idValido(transportadoraId)) {
+            return res.status(400).json({ mensagem: 'Transportadora inválida.' });
+        }
+
+        if (tipo && !Object.keys(NOMES).includes(tipo)) {
+            return res.status(400).json({ mensagem: 'Tipo inválido.' });
+        }
+
+        // $1 é sempre o id do usuário logado
+        const parametros = [req.usuario.id];
+        let filtros = '';
+
+        if (transportadoraId) {
+            parametros.push(transportadoraId);
+            filtros += ` AND t.id = $${parametros.length}`;
+        }
+
+        if (tipo) {
+            parametros.push(tipo);
+            filtros += ` AND a.tipo = $${parametros.length}`;
+        }
+
+        if (busca) {
+            const partes = [];
+            const placa = busca.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+            parametros.push(textoLike(busca));
+            partes.push(`t.nome ILIKE $${parametros.length}`);
+
+            if (placa) {
+                parametros.push(textoLike(placa));
+                partes.push(`v.placa ILIKE $${parametros.length}`);
+            }
+
+            filtros += ` AND (${partes.join(' OR ')})`;
+        }
+
+        if (req.query.nao_lidos === 'true') {
+            filtros += ` AND ${NAO_LIDO}`;
+        }
+
+        parametros.push(limite, (pagina - 1) * limite);
+        const posLimite = parametros.length - 1;
+        const posOffset = parametros.length;
+
+        const resultado = await pool.query(
+            `SELECT a.id,
+                    a.veiculo_id,
+                    v.placa,
+                    t.nome AS transportadora_nome,
+                    a.tipo,
+                    to_char(a.data_vencimento, 'YYYY-MM-DD') AS data_vencimento,
+                    a.dias_antecedencia,
+                    (a.data_vencimento - ${HOJE}) AS dias_para_vencer,
+                    a.criado_em,
+                    EXISTS (
+                        SELECT 1 FROM alerta_leitura l
+                        WHERE l.alerta_id = a.id AND l.usuario_id = $1::bigint
+                    ) AS lido,
+                    COUNT(*) OVER()::int AS total
+             ${BASE}
+             ${filtros}
+             ORDER BY (a.data_vencimento - ${HOJE}) ASC, a.id ASC
+             LIMIT $${posLimite} OFFSET $${posOffset}`,
+            parametros
+        );
+
+        const total = resultado.rows.length > 0 ? resultado.rows[0].total : 0;
+
+        return res.json({
+            total,
+            pagina,
+            limite,
+            alertas: resultado.rows.map(({ total: _total, ...alerta }) => ({
+                ...alerta,
+                mensagem: montarMensagem(alerta)
+            }))
+        });
+
+    } catch (error) {
+        console.error('Erro ao pesquisar alertas:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar alertas.'
+        });
+    }
+}
+
 module.exports = {
     listar,
+    pesquisar,
     resumo,
     marcarLido,
     marcarTodosLidos,

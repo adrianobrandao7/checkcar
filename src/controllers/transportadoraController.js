@@ -1,5 +1,6 @@
 const pool = require('../db');
 const { limparCnpj, validarCnpj } = require('../utils/cnpj');
+const { textoLike, lerPaginacao, lerTexto } = require('../utils/busca');
 
 // Valida e padroniza os dados recebidos (usado no cadastro e na edição)
 function tratarDados(body) {
@@ -231,8 +232,80 @@ async function alterarStatus(req, res) {
     }
 }
 
+
+// GET /api/admin/transportadoras/busca
+// Filtros: ?busca=&situacao=ATIVA|INATIVA&pagina=&limite=
+async function pesquisar(req, res) {
+    try {
+        const { pagina, limite } = lerPaginacao(req.query);
+        const busca = lerTexto(req.query.busca);
+        const situacao = lerTexto(req.query.situacao, 10);
+
+        if (situacao && !['ATIVA', 'INATIVA'].includes(situacao)) {
+            return res.status(400).json({ mensagem: 'Situação inválida.' });
+        }
+
+        const condicoes = [];
+        const parametros = [];
+
+        if (situacao) {
+            condicoes.push(situacao === 'ATIVA' ? 't.ativo = TRUE' : 't.ativo = FALSE');
+        }
+
+        if (busca) {
+            const partes = [];
+            const digitos = busca.replace(/\D/g, '');
+
+            parametros.push(textoLike(busca));
+            partes.push(`t.nome ILIKE $${parametros.length}`);
+            partes.push(`t.numero ILIKE $${parametros.length}`);
+
+            if (digitos) {
+                parametros.push(textoLike(digitos));
+                partes.push(`t.cnpj LIKE $${parametros.length}`);
+            }
+
+            condicoes.push(`(${partes.join(' OR ')})`);
+        }
+
+        const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+
+        parametros.push(limite, (pagina - 1) * limite);
+        const posLimite = parametros.length - 1;
+        const posOffset = parametros.length;
+
+        const resultado = await pool.query(
+            `SELECT t.*,
+                    (SELECT COUNT(*) FROM veiculo v
+                     WHERE v.transportadora_id = t.id AND v.ativo = TRUE)::int AS veiculos_ativos,
+                    COUNT(*) OVER()::int AS total
+             FROM transportadora t
+             ${where}
+             ORDER BY t.ativo DESC, t.nome ASC
+             LIMIT $${posLimite} OFFSET $${posOffset}`,
+            parametros
+        );
+
+        const total = resultado.rows.length > 0 ? resultado.rows[0].total : 0;
+
+        return res.json({
+            total,
+            pagina,
+            limite,
+            transportadoras: resultado.rows.map(({ total: _total, ...t }) => t)
+        });
+
+    } catch (error) {
+        console.error('Erro ao pesquisar transportadoras:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar transportadoras.'
+        });
+    }
+}
+
 module.exports = {
     listar,
+    pesquisar,
     buscar,
     criar,
     atualizar,

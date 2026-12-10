@@ -1,19 +1,26 @@
 (function () {
     const el = (id) => document.getElementById(id);
 
-    let veiculos = [];
-    let transportadoras = [];
+    const LIMITE = 20;
+
+    let registros = [];        // veículos da página atual
+    let transportadoras = [];  // todas (para o filtro e o formulário)
+    let pagina = 1;
+    let total = 0;
+    let requisicao = 0;
     let editandoId = null;
     let alvoStatus = null;
+    let alvoExclusao = null;
+    let temporizadorBusca = null;
     let temporizadorAviso = null;
 
     const modalForm = new bootstrap.Modal(el('modal-veiculo'));
     const modalStatus = new bootstrap.Modal(el('modal-status'));
     const modalExcluir = new bootstrap.Modal(el('modal-excluir'));
-    let alvoExclusao = null;
 
     // Quando vem de Transportadoras, a lista já abre filtrada
-    const filtroInicial = new URLSearchParams(window.location.search).get('transportadora_id');
+    const filtroParam = new URLSearchParams(window.location.search).get('transportadora_id') || '';
+    const filtroInicial = /^\d+$/.test(filtroParam) ? filtroParam : '';
 
     // ----- Avisos -----
 
@@ -63,7 +70,7 @@
                 </div>
                 <div class="c-veiculos">${escapar(passageiros)}</div>
                 <div class="c-status">${selo}</div>
-                                <div class="c-acoes">
+                <div class="c-acoes">
                     <button type="button" class="btn btn-outline-secondary btn-sm"
                         data-acao="editar" data-id="${escapar(v.id)}">Editar</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm"
@@ -76,49 +83,106 @@
             </li>`;
     }
 
-    function desenhar() {
-        const termo = normalizar(el('busca').value.trim());
-        const termoPlaca = termo.replace(/[^a-z0-9]/g, '');
-        const digitosTermo = apenasDigitos(termo);
-        const empresa = el('filtro-transportadora').value;
+    function filtrosAtivos() {
+        return el('busca').value.trim() !== '' ||
+            el('filtro-transportadora').value !== '' ||
+            el('filtro-situacao').value !== '';
+    }
 
-        const filtrados = veiculos.filter((v) => {
-            if (empresa && v.transportadora_id !== empresa) {
-                return false;
-            }
+    function desenharPaginacao() {
+        const paginas = Math.max(Math.ceil(total / LIMITE), 1);
 
-            if (!termo) {
-                return true;
-            }
+        el('paginacao').classList.toggle('d-none', paginas <= 1);
+        el('pag-info').textContent = `Página ${pagina} de ${paginas}`;
+        el('pag-anterior').disabled = pagina <= 1;
+        el('pag-proxima').disabled = pagina >= paginas;
+    }
 
-            return normalizar(v.placa).includes(termoPlaca) ||
-                (digitosTermo !== '' && v.renavam.includes(digitosTermo)) ||
-                normalizar(v.numero_arce).includes(termo) ||
-                normalizar(v.transportadora_nome).includes(termo);
+    async function carregar() {
+        const minha = ++requisicao;
+        const consulta = new URLSearchParams({
+            pagina: String(pagina),
+            limite: String(LIMITE)
         });
 
-        const ativos = veiculos.filter((v) => v.ativo).length;
+        const busca = el('busca').value.trim();
+
+        if (busca) {
+            consulta.set('busca', busca);
+        }
+
+        if (el('filtro-transportadora').value) {
+            consulta.set('transportadora_id', el('filtro-transportadora').value);
+        }
+
+        if (el('filtro-situacao').value) {
+            consulta.set('situacao', el('filtro-situacao').value);
+        }
+
+        let dados;
+
+        try {
+            dados = await api(`/api/admin/veiculos/busca?${consulta}`);
+        } catch (erro) {
+            if (minha !== requisicao) {
+                return;
+            }
+
+            el('lista').innerHTML = '';
+            el('paginacao').classList.add('d-none');
+            el('vazio').textContent = 'Não foi possível carregar os veículos.';
+            el('vazio').classList.remove('d-none');
+            avisarPagina(erro.message, 'danger');
+            return;
+        }
+
+        // Uma resposta antiga não pode sobrescrever a mais recente
+        if (minha !== requisicao) {
+            return;
+        }
+
+        // A página deixou de existir (por exemplo, depois de excluir ou filtrar)
+        if (dados.veiculos.length === 0 && pagina > 1) {
+            pagina = 1;
+            carregar();
+            return;
+        }
+
+        registros = dados.veiculos;
+        total = dados.total;
+
+        el('contagem').textContent = total === 0
+            ? ''
+            : `${total} veículo${total === 1 ? '' : 's'}`;
+
+        el('lista').innerHTML = registros.map(linha).join('');
+
         const vazio = el('vazio');
 
-        el('contagem').textContent = veiculos.length === 0
-            ? ''
-            : `${veiculos.length} cadastrado${veiculos.length === 1 ? '' : 's'}, ${ativos} ativo${ativos === 1 ? '' : 's'}`;
-
-        el('lista').innerHTML = filtrados.map(linha).join('');
-
-        if (veiculos.length === 0) {
-            vazio.textContent = 'Nenhum veículo cadastrado ainda. Use "Novo veículo" para começar.';
-            vazio.classList.remove('d-none');
-        } else if (filtrados.length === 0) {
-            vazio.textContent = 'Nenhum veículo encontrado com esses filtros.';
+        if (registros.length === 0) {
+            vazio.textContent = filtrosAtivos()
+                ? 'Nenhum veículo encontrado com esses filtros.'
+                : 'Nenhum veículo cadastrado ainda. Use "Novo veículo" para começar.';
             vazio.classList.remove('d-none');
         } else {
             vazio.classList.add('d-none');
         }
+
+        desenharPaginacao();
     }
 
-    function montarFiltro() {
-        const atual = el('filtro-transportadora').value || filtroInicial || '';
+    function recomecar() {
+        pagina = 1;
+        carregar();
+    }
+
+    async function carregarTransportadoras() {
+        try {
+            transportadoras = await api('/api/admin/transportadoras');
+        } catch (erro) {
+            transportadoras = [];
+            avisarPagina(erro.message, 'danger');
+        }
 
         el('filtro-transportadora').innerHTML =
             '<option value="">Todas as transportadoras</option>' +
@@ -126,25 +190,7 @@
                 `<option value="${escapar(t.id)}">${escapar(t.nome)}${t.ativo ? '' : ' (inativa)'}</option>`
             ).join('');
 
-        el('filtro-transportadora').value = atual;
-    }
-
-    async function carregar() {
-        try {
-            [veiculos, transportadoras] = await Promise.all([
-                api('/api/admin/veiculos'),
-                api('/api/admin/transportadoras')
-            ]);
-
-            montarFiltro();
-            desenhar();
-
-        } catch (erro) {
-            el('lista').innerHTML = '';
-            el('vazio').textContent = 'Não foi possível carregar os veículos.';
-            el('vazio').classList.remove('d-none');
-            avisarPagina(erro.message, 'danger');
-        }
+        el('filtro-transportadora').value = filtroInicial;
     }
 
     // ----- Cadastro e edição -----
@@ -168,7 +214,7 @@
         editandoId = v ? v.id : null;
 
         const preselecao = v ? v.transportadora_id : el('filtro-transportadora').value;
-        const total = montarSelecaoTransportadora(preselecao);
+        const totalOpcoes = montarSelecaoTransportadora(preselecao);
 
         el('modal-titulo').textContent = v ? 'Editar veículo' : 'Novo veículo';
         el('campo-placa').value = v ? v.placa : '';
@@ -176,7 +222,7 @@
         el('campo-passageiros').value = v ? v.qtd_passageiros : '';
         el('campo-arce').value = v && v.numero_arce ? v.numero_arce : '';
 
-        avisoForm(total === 0
+        avisoForm(totalOpcoes === 0
             ? 'Cadastre uma transportadora ativa antes de cadastrar veículos.'
             : '');
 
@@ -249,7 +295,7 @@
     // ----- Ativar e desativar -----
 
     function pedirStatus(id) {
-        const v = veiculos.find((item) => item.id === id);
+        const v = registros.find((item) => item.id === id);
 
         if (!v) {
             return;
@@ -300,12 +346,16 @@
         modalStatus.hide();
         avisarPagina(resposta.mensagem, 'success');
         carregar();
+
+        if (window.atualizarContadorAlertas) {
+            window.atualizarContadorAlertas();
+        }
     });
 
-        // ----- Excluir -----
+    // ----- Excluir -----
 
     async function pedirExclusao(id) {
-        const v = veiculos.find((item) => item.id === id);
+        const v = registros.find((item) => item.id === id);
 
         if (!v) {
             return;
@@ -405,10 +455,28 @@
     // ----- Eventos da página -----
 
     el('botao-novo').addEventListener('click', () => abrirFormulario(null));
-    el('busca').addEventListener('input', desenhar);
-    el('filtro-transportadora').addEventListener('change', desenhar);
 
-       el('lista').addEventListener('click', (evento) => {
+    el('busca').addEventListener('input', () => {
+        clearTimeout(temporizadorBusca);
+        temporizadorBusca = setTimeout(recomecar, 300);
+    });
+
+    el('filtro-transportadora').addEventListener('change', recomecar);
+    el('filtro-situacao').addEventListener('change', recomecar);
+
+    el('pag-anterior').addEventListener('click', () => {
+        if (pagina > 1) {
+            pagina -= 1;
+            carregar();
+        }
+    });
+
+    el('pag-proxima').addEventListener('click', () => {
+        pagina += 1;
+        carregar();
+    });
+
+    el('lista').addEventListener('click', (evento) => {
         const botao = evento.target.closest('button[data-acao]');
 
         if (!botao) {
@@ -418,7 +486,7 @@
         const id = botao.dataset.id;
 
         if (botao.dataset.acao === 'editar') {
-            abrirFormulario(veiculos.find((v) => v.id === id));
+            abrirFormulario(registros.find((v) => v.id === id));
         } else if (botao.dataset.acao === 'excluir') {
             pedirExclusao(id);
         } else {
@@ -427,10 +495,11 @@
     });
 
     window.sessaoPronta
-        .then((usuario) => {
+        .then(async (usuario) => {
             if (usuario && usuario.perfil === 'ADMIN_SUPER') {
+                await carregarTransportadoras();
                 carregar();
             }
         })
-        .catch(() => { });
+        .catch(() => {});
 })();

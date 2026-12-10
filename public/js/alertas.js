@@ -1,7 +1,14 @@
 (function () {
     const el = (id) => document.getElementById(id);
 
-    let alertas = [];
+    const LIMITE = 20;
+
+    let registros = [];       // alertas da página atual
+    let naoLidosTotal = 0;
+    let pagina = 1;
+    let total = 0;
+    let requisicao = 0;
+    let temporizadorBusca = null;
     let temporizadorAviso = null;
 
     // ----- Avisos -----
@@ -36,13 +43,13 @@
         return `Aviso de ${dias} ${dias === 1 ? 'dia' : 'dias'} antes`;
     }
 
-    // Leva para a tela onde o item é renovado, já preenchida
+    // Leva para a tela onde o item é renovado, já preparada
     function destinoRenovar(a) {
         const veiculo = encodeURIComponent(a.veiculo_id);
 
         return a.tipo === 'VISTORIA'
             ? `/vistorias.html?novo=1&veiculo_id=${veiculo}`
-            : `/documentos.html?novo=1&veiculo_id=${veiculo}&tipo=${encodeURIComponent(a.tipo)}`;
+            : `/veiculo.html?id=${veiculo}&enviar=${encodeURIComponent(a.tipo)}`;
     }
 
     function linha(a) {
@@ -74,60 +81,115 @@
             </li>`;
     }
 
-    function desenhar() {
-        const termo = normalizar(el('busca').value.trim());
-        const termoPlaca = termo.replace(/[^a-z0-9]/g, '');
-        const soNaoLidos = el('so-nao-lidos').checked;
-        const naoLidos = alertas.filter((a) => !a.lido).length;
+    function filtrosAtivos() {
+        return el('busca').value.trim() !== '' ||
+            el('filtro-transportadora').value !== '' ||
+            el('filtro-tipo').value !== '';
+    }
 
-        const filtrados = alertas.filter((a) => {
-            if (soNaoLidos && a.lido) {
-                return false;
-            }
+    function desenharPaginacao() {
+        const paginas = Math.max(Math.ceil(total / LIMITE), 1);
 
-            if (!termo) {
-                return true;
-            }
+        el('paginacao').classList.toggle('d-none', paginas <= 1);
+        el('pag-info').textContent = `Página ${pagina} de ${paginas}`;
+        el('pag-anterior').disabled = pagina <= 1;
+        el('pag-proxima').disabled = pagina >= paginas;
+    }
 
-            return (termoPlaca !== '' && normalizar(a.placa).includes(termoPlaca)) ||
-                normalizar(a.transportadora_nome).includes(termo) ||
-                normalizar(NOMES_ITEM[a.tipo]).includes(termo);
+    async function carregar() {
+        const minha = ++requisicao;
+        const consulta = new URLSearchParams({
+            pagina: String(pagina),
+            limite: String(LIMITE)
         });
+
+        const busca = el('busca').value.trim();
+
+        if (busca) {
+            consulta.set('busca', busca);
+        }
+
+        if (el('filtro-transportadora').value) {
+            consulta.set('transportadora_id', el('filtro-transportadora').value);
+        }
+
+        if (el('filtro-tipo').value) {
+            consulta.set('tipo', el('filtro-tipo').value);
+        }
+
+        if (el('so-nao-lidos').checked) {
+            consulta.set('nao_lidos', 'true');
+        }
+
+        let dados;
+        let resumo;
+
+        try {
+            [dados, resumo] = await Promise.all([
+                api(`/api/admin/alertas/busca?${consulta}`),
+                api('/api/admin/alertas/resumo')
+            ]);
+        } catch (erro) {
+            if (minha !== requisicao) {
+                return;
+            }
+
+            el('lista').innerHTML = '';
+            el('paginacao').classList.add('d-none');
+            el('vazio').textContent = 'Não foi possível carregar os alertas.';
+            el('vazio').classList.remove('d-none');
+            avisarPagina(erro.message, 'danger');
+            return;
+        }
+
+        // Uma resposta antiga não pode sobrescrever a mais recente
+        if (minha !== requisicao) {
+            return;
+        }
+
+        // A página deixou de existir (por exemplo, depois de marcar como lido)
+        if (dados.alertas.length === 0 && pagina > 1) {
+            pagina = 1;
+            carregar();
+            return;
+        }
+
+        registros = dados.alertas;
+        total = dados.total;
+        naoLidosTotal = resumo.nao_lidos;
+
+        el('contagem').textContent =
+            `${total} alerta${total === 1 ? '' : 's'}, ` +
+            `${naoLidosTotal} não lido${naoLidosTotal === 1 ? '' : 's'} no total`;
+
+        el('botao-todos').disabled = naoLidosTotal === 0;
+        el('lista').innerHTML = registros.map(linha).join('');
 
         const vazio = el('vazio');
 
-        el('contagem').textContent = alertas.length === 0
-            ? ''
-            : `${naoLidos} não lido${naoLidos === 1 ? '' : 's'} de ${alertas.length}`;
+        if (registros.length === 0) {
+            if (filtrosAtivos()) {
+                vazio.textContent = 'Nenhum alerta encontrado com esses filtros.';
+            } else if (el('so-nao-lidos').checked) {
+                vazio.textContent = naoLidosTotal === 0
+                    ? 'Nenhum alerta não lido. Desmarque "Só não lidos" para ver os que você já leu.'
+                    : 'Nenhum alerta encontrado.';
+            } else {
+                vazio.textContent = 'Nenhum alerta no momento. Os avisos aparecem quando um item está a 30 dias ou menos do vencimento.';
+            }
 
-        el('botao-todos').disabled = naoLidos === 0;
-        el('lista').innerHTML = filtrados.map(linha).join('');
-
-        if (alertas.length === 0) {
-            vazio.textContent = 'Nenhum alerta no momento. Os avisos aparecem quando um item está a 30 dias ou menos do vencimento.';
-            vazio.classList.remove('d-none');
-        } else if (filtrados.length === 0) {
-            vazio.textContent = soNaoLidos && !termo
-                ? 'Nenhum alerta não lido. Desmarque "Só não lidos" para ver os que você já leu.'
-                : 'Nenhum alerta encontrado com esses filtros.';
             vazio.classList.remove('d-none');
         } else {
             vazio.classList.add('d-none');
         }
+
+        desenharPaginacao();
+        atualizarContadorMenu();
     }
 
-    async function carregar() {
-        try {
-            alertas = await api('/api/admin/alertas');
-            desenhar();
-            atualizarContadorMenu();
-
-        } catch (erro) {
-            el('lista').innerHTML = '';
-            el('vazio').textContent = 'Não foi possível carregar os alertas.';
-            el('vazio').classList.remove('d-none');
-            avisarPagina(erro.message, 'danger');
-        }
+    function recomecar() {
+        pagina = 1;
+        carregar();
     }
 
     // ----- Ações -----
@@ -143,14 +205,7 @@
             return;
         }
 
-        const alerta = alertas.find((a) => a.id === id);
-
-        if (alerta) {
-            alerta.lido = true;
-        }
-
-        desenhar();
-        atualizarContadorMenu();
+        carregar();
     }
 
     async function marcarTodos() {
@@ -167,11 +222,11 @@
                     : `${resposta.marcados} alerta${resposta.marcados === 1 ? '' : 's'} marcado${resposta.marcados === 1 ? '' : 's'} como lido${resposta.marcados === 1 ? '' : 's'}.`,
                 'success'
             );
-            carregar();
+            recomecar();
 
         } catch (erro) {
             avisarPagina(erro.message, 'danger');
-            desenhar();
+            botao.disabled = false;
         }
     }
 
@@ -189,7 +244,7 @@
                     : `Verificação concluída. ${resposta.criados} alerta${resposta.criados === 1 ? ' novo' : 's novos'}.`,
                 'success'
             );
-            await carregar();
+            recomecar();
 
         } catch (erro) {
             avisarPagina(erro.message, 'danger');
@@ -201,10 +256,28 @@
 
     // ----- Eventos -----
 
-    el('busca').addEventListener('input', desenhar);
-    el('so-nao-lidos').addEventListener('change', desenhar);
+    el('busca').addEventListener('input', () => {
+        clearTimeout(temporizadorBusca);
+        temporizadorBusca = setTimeout(recomecar, 300);
+    });
+
+    el('filtro-transportadora').addEventListener('change', recomecar);
+    el('filtro-tipo').addEventListener('change', recomecar);
+    el('so-nao-lidos').addEventListener('change', recomecar);
     el('botao-todos').addEventListener('click', marcarTodos);
     el('botao-verificar').addEventListener('click', verificarAgora);
+
+    el('pag-anterior').addEventListener('click', () => {
+        if (pagina > 1) {
+            pagina -= 1;
+            carregar();
+        }
+    });
+
+    el('pag-proxima').addEventListener('click', () => {
+        pagina += 1;
+        carregar();
+    });
 
     el('lista').addEventListener('click', (evento) => {
         const botao = evento.target.closest('button[data-acao="lido"]');
@@ -214,9 +287,34 @@
         }
     });
 
+    // Opções do filtro de item
+    el('filtro-tipo').insertAdjacentHTML(
+        'beforeend',
+        Object.keys(NOMES_ITEM)
+            .map((tipo) => `<option value="${tipo}">${escapar(NOMES_ITEM[tipo])}</option>`)
+            .join('')
+    );
+
+    async function montarFiltroTransportadoras() {
+        try {
+            const transportadoras = await api('/api/admin/transportadoras');
+
+            el('filtro-transportadora').insertAdjacentHTML(
+                'beforeend',
+                transportadoras
+                    .filter((t) => t.ativo)
+                    .map((t) => `<option value="${escapar(t.id)}">${escapar(t.nome)}</option>`)
+                    .join('')
+            );
+        } catch (erro) {
+            // Sem o filtro a lista continua funcionando
+        }
+    }
+
     window.sessaoPronta
-        .then((usuario) => {
+        .then(async (usuario) => {
             if (usuario && usuario.perfil === 'ADMIN_SUPER') {
+                await montarFiltroTransportadoras();
                 carregar();
             }
         })

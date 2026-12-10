@@ -39,17 +39,27 @@
 
         <div id="aviso-pagina" class="alert mt-4 d-none"></div>
 
-        <div class="barra-ferramentas">
-            <div class="busca">
-                <label for="busca" class="visually-hidden">Buscar transportadora</label>
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input
-                    type="search"
-                    class="form-control"
-                    id="busca"
-                    placeholder="Buscar por nome, CNPJ ou número"
-                    autocomplete="off"
-                >
+         <div class="barra-ferramentas">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="busca">
+                    <label for="busca" class="visually-hidden">Buscar transportadora</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="busca"
+                        placeholder="Buscar por nome, CNPJ ou número"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="filtro">
+                    <label for="filtro-situacao" class="visually-hidden">Filtrar por situação</label>
+                    <select class="form-select" id="filtro-situacao">
+                        <option value="">Ativas e inativas</option>
+                        <option value="ATIVA">Só ativas</option>
+                        <option value="INATIVA">Só inativas</option>
+                    </select>
+                </div>
             </div>
             <span class="contagem-lista" id="contagem"></span>
         </div>
@@ -57,6 +67,16 @@
         <section class="bloco" aria-label="Lista de transportadoras">
             <ul class="cadastros" id="lista"></ul>
             <p class="lista-vazia" id="vazio">Carregando...</p>
+            
+            <nav class="paginacao d-none" id="paginacao" aria-label="Paginação">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-anterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                </button>
+                <span id="pag-info"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-proxima">
+                    Próxima <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
         </section>
 
     </main>

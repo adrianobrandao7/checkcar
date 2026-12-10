@@ -9,6 +9,7 @@ const router = express.Router();
 router.use(autenticar, permitirPerfis('ADMIN_SUPER'));
 
 router.get('/', transportadoraController.listar);
+router.get('/busca', transportadoraController.pesquisar);
 router.get('/:id', transportadoraController.buscar);
 router.post('/', transportadoraController.criar);
 router.put('/:id', transportadoraController.atualizar);

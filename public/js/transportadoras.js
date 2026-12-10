@@ -1,10 +1,15 @@
 (function () {
     const el = (id) => document.getElementById(id);
 
-    let transportadoras = [];
-    let veiculosAtivos = new Map(); // id da transportadora -> veículos ativos
+    const LIMITE = 20;
+
+    let registros = [];   // transportadoras da página atual
+    let pagina = 1;
+    let total = 0;
+    let requisicao = 0;
     let editandoId = null;
     let alvoStatus = null;
+    let temporizadorBusca = null;
     let temporizadorAviso = null;
 
     const modalForm = new bootstrap.Modal(el('modal-transportadora'));
@@ -36,7 +41,7 @@
     // ----- Lista -----
 
     function linha(t) {
-        const quantidade = veiculosAtivos.get(t.id) || 0;
+        const quantidade = t.veiculos_ativos;
         const digitos = apenasDigitos(t.whatsapp);
         const contatos = [];
 
@@ -69,6 +74,10 @@
             ? '<span class="selo selo-ok">Ativa</span>'
             : '<span class="selo selo-pendente">Inativa</span>';
 
+        const veiculos = quantidade > 0
+            ? `<a href="/veiculos.html?transportadora_id=${escapar(t.id)}">${quantidade} ${quantidade === 1 ? 'veículo' : 'veículos'}</a>`
+            : '0 veículos';
+
         return `
             <li class="${t.ativo ? '' : 'inativo'}">
                 <div class="c-nome">
@@ -78,9 +87,7 @@
                     </div>
                 </div>
                 <div class="c-contato">${contatos.join('')}</div>
-                               <div class="c-veiculos">${quantidade > 0
-                    ? `<a href="/veiculos.html?transportadora_id=${escapar(t.id)}">${quantidade} ${quantidade === 1 ? 'veículo' : 'veículos'}</a>`
-                    : '0 veículos'}</div>
+                <div class="c-veiculos">${veiculos}</div>
                 <div class="c-status">${selo}</div>
                 <div class="c-acoes">
                     <button type="button" class="btn btn-outline-secondary btn-sm"
@@ -93,67 +100,91 @@
             </li>`;
     }
 
-    function desenhar() {
-        const termo = normalizar(el('busca').value.trim());
-        const digitosTermo = apenasDigitos(termo);
+    function filtrosAtivos() {
+        return el('busca').value.trim() !== '' || el('filtro-situacao').value !== '';
+    }
 
-        const filtradas = transportadoras.filter((t) => {
-            if (!termo) {
-                return true;
-            }
+    function desenharPaginacao() {
+        const paginas = Math.max(Math.ceil(total / LIMITE), 1);
 
-            return normalizar(t.nome).includes(termo) ||
-                normalizar(t.numero).includes(termo) ||
-                (digitosTermo !== '' && t.cnpj.includes(digitosTermo));
+        el('paginacao').classList.toggle('d-none', paginas <= 1);
+        el('pag-info').textContent = `Página ${pagina} de ${paginas}`;
+        el('pag-anterior').disabled = pagina <= 1;
+        el('pag-proxima').disabled = pagina >= paginas;
+    }
+
+    async function carregar() {
+        const minha = ++requisicao;
+        const consulta = new URLSearchParams({
+            pagina: String(pagina),
+            limite: String(LIMITE)
         });
 
-        const ativas = transportadoras.filter((t) => t.ativo).length;
+        const busca = el('busca').value.trim();
+
+        if (busca) {
+            consulta.set('busca', busca);
+        }
+
+        if (el('filtro-situacao').value) {
+            consulta.set('situacao', el('filtro-situacao').value);
+        }
+
+        let dados;
+
+        try {
+            dados = await api(`/api/admin/transportadoras/busca?${consulta}`);
+        } catch (erro) {
+            if (minha !== requisicao) {
+                return;
+            }
+
+            el('lista').innerHTML = '';
+            el('paginacao').classList.add('d-none');
+            el('vazio').textContent = 'Não foi possível carregar as transportadoras.';
+            el('vazio').classList.remove('d-none');
+            avisarPagina(erro.message, 'danger');
+            return;
+        }
+
+        // Uma resposta antiga não pode sobrescrever a mais recente
+        if (minha !== requisicao) {
+            return;
+        }
+
+        // A página deixou de existir (por exemplo, depois de filtrar)
+        if (dados.transportadoras.length === 0 && pagina > 1) {
+            pagina = 1;
+            carregar();
+            return;
+        }
+
+        registros = dados.transportadoras;
+        total = dados.total;
+
+        el('contagem').textContent = total === 0
+            ? ''
+            : `${total} transportadora${total === 1 ? '' : 's'}`;
+
+        el('lista').innerHTML = registros.map(linha).join('');
+
         const vazio = el('vazio');
 
-        el('contagem').textContent = transportadoras.length === 0
-            ? ''
-            : `${transportadoras.length} cadastrada${transportadoras.length === 1 ? '' : 's'}, ${ativas} ativa${ativas === 1 ? '' : 's'}`;
-
-        el('lista').innerHTML = filtradas.map(linha).join('');
-
-        if (transportadoras.length === 0) {
-            vazio.textContent = 'Nenhuma transportadora cadastrada ainda. Use "Nova transportadora" para começar.';
-            vazio.classList.remove('d-none');
-        } else if (filtradas.length === 0) {
-            vazio.textContent = `Nenhuma transportadora encontrada para "${el('busca').value.trim()}".`;
+        if (registros.length === 0) {
+            vazio.textContent = filtrosAtivos()
+                ? 'Nenhuma transportadora encontrada com esses filtros.'
+                : 'Nenhuma transportadora cadastrada ainda. Use "Nova transportadora" para começar.';
             vazio.classList.remove('d-none');
         } else {
             vazio.classList.add('d-none');
         }
+
+        desenharPaginacao();
     }
 
-    async function carregar() {
-        try {
-            const [lista, veiculos] = await Promise.all([
-                api('/api/admin/transportadoras'),
-                api('/api/admin/veiculos')
-            ]);
-
-            transportadoras = lista;
-            veiculosAtivos = new Map();
-
-            veiculos
-                .filter((v) => v.ativo)
-                .forEach((v) => {
-                    veiculosAtivos.set(
-                        v.transportadora_id,
-                        (veiculosAtivos.get(v.transportadora_id) || 0) + 1
-                    );
-                });
-
-            desenhar();
-
-        } catch (erro) {
-            el('lista').innerHTML = '';
-            el('vazio').textContent = 'Não foi possível carregar as transportadoras.';
-            el('vazio').classList.remove('d-none');
-            avisarPagina(erro.message, 'danger');
-        }
+    function recomecar() {
+        pagina = 1;
+        carregar();
     }
 
     // ----- Cadastro e edição -----
@@ -233,7 +264,7 @@
     // ----- Ativar e desativar -----
 
     function pedirStatus(id) {
-        const t = transportadoras.find((item) => item.id === id);
+        const t = registros.find((item) => item.id === id);
 
         if (!t) {
             return;
@@ -289,7 +320,25 @@
     // ----- Eventos da página -----
 
     el('botao-nova').addEventListener('click', () => abrirFormulario(null));
-    el('busca').addEventListener('input', desenhar);
+
+    el('busca').addEventListener('input', () => {
+        clearTimeout(temporizadorBusca);
+        temporizadorBusca = setTimeout(recomecar, 300);
+    });
+
+    el('filtro-situacao').addEventListener('change', recomecar);
+
+    el('pag-anterior').addEventListener('click', () => {
+        if (pagina > 1) {
+            pagina -= 1;
+            carregar();
+        }
+    });
+
+    el('pag-proxima').addEventListener('click', () => {
+        pagina += 1;
+        carregar();
+    });
 
     el('lista').addEventListener('click', (evento) => {
         const botao = evento.target.closest('button[data-acao]');
@@ -301,7 +350,7 @@
         const id = botao.dataset.id;
 
         if (botao.dataset.acao === 'editar') {
-            abrirFormulario(transportadoras.find((t) => t.id === id));
+            abrirFormulario(registros.find((t) => t.id === id));
         } else {
             pedirStatus(id);
         }

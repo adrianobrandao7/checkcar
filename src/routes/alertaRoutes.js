@@ -9,6 +9,7 @@ router.use(autenticar, permitirPerfis('ADMIN_SUPER'));
 
 router.get('/', alertaController.listar);
 router.get('/resumo', alertaController.resumo);
+router.get('/busca', alertaController.pesquisar);
 router.post('/gerar', alertaController.gerar);
 router.post('/marcar-todos-lidos', alertaController.marcarTodosLidos);
 router.patch('/:id/lido', alertaController.marcarLido);
