@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Vistorias | CHECKCAR</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+
+<body class="app-carregando">
+
+    <main id="conteudo" class="conteudo">
+
+        <div class="pagina-cabecalho">
+            <div>
+                <h1 class="pagina-titulo">Vistorias</h1>
+                <p class="pagina-subtitulo">Data e validade da vistoria de cada veículo.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="botao-novo">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nova vistoria
+            </button>
+        </div>
+
+        <div id="aviso-pagina" class="alert mt-4 d-none"></div>
+
+        <div class="barra-ferramentas">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="busca">
+                    <label for="busca" class="visually-hidden">Buscar vistoria</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="busca"
+                        placeholder="Buscar por placa ou transportadora"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="filtro">
+                    <label for="filtro-situacao" class="visually-hidden">Filtrar por situação</label>
+                    <select class="form-select" id="filtro-situacao">
+                        <option value="">Todas as situações</option>
+                        <option value="VENCIDO">Vencidas</option>
+                        <option value="A_VENCER">Vencem em até 30 dias</option>
+                        <option value="EM_DIA">Em dia</option>
+                    </select>
+                </div>
+                <div class="form-check form-switch ms-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="mostrar-historico">
+                    <label class="form-check-label" for="mostrar-historico">Mostrar histórico</label>
+                </div>
+            </div>
+            <span class="contagem-lista" id="contagem"></span>
+        </div>
+
+        <section class="bloco" aria-label="Lista de vistorias">
+            <ul class="lista-docs" id="lista"></ul>
+            <p class="lista-vazia" id="vazio">Carregando...</p>
+        </section>
+
+    </main>
+
+    <!-- Cadastro e renovação -->
+    <div class="modal fade" id="modal-vistoria" tabindex="-1"
+        aria-labelledby="modal-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="form-vistoria" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 fw-bold" id="modal-titulo">Nova vistoria</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Fechar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="aviso-form" class="alert alert-danger d-none" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label for="campo-veiculo" class="form-label">Veículo</label>
+                        <select class="form-select" id="campo-veiculo" required></select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="campo-vistoria" class="form-label">Data da vistoria</label>
+                            <input type="date" class="form-control" id="campo-vistoria" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="campo-validade" class="form-label">Validade</label>
+                            <input type="date" class="form-control" id="campo-validade" required>
+                        </div>
+                    </div>
+
+                    <p class="form-text mb-3" id="ajuda-validade"></p>
+
+                    <div id="dica-substituicao" class="alert alert-info d-none mb-0" role="status"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="botao-salvar">Salvar vistoria</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/util.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/menu.js"></script>
+    <script src="/js/vistorias.js"></script>
+</body>
+</html>

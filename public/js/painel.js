@@ -61,17 +61,20 @@
             TIPOS.indexOf(a.tipo) - TIPOS.indexOf(b.tipo);
     }
 
-      function linhaItem(item) {
+       function linhaItem(item) {
         let selo;
         let detalhe;
 
         if (item.status === 'SEM_CADASTRO') {
             selo = '<span class="selo selo-pendente">Sem cadastro</span>';
-            detalhe = item.tipo === 'VISTORIA'
-                ? 'Nenhuma vistoria vigente'
-                : '<a href="/documentos.html?novo=1' +
+
+            const destino = item.tipo === 'VISTORIA'
+                ? `/vistorias.html?novo=1&veiculo_id=${encodeURIComponent(item.veiculo.id)}`
+                : '/documentos.html?novo=1' +
                   `&veiculo_id=${encodeURIComponent(item.veiculo.id)}` +
-                  `&tipo=${encodeURIComponent(item.tipo)}">Cadastrar documento</a>`;
+                  `&tipo=${encodeURIComponent(item.tipo)}`;
+
+            detalhe = `<a href="${destino}">${item.tipo === 'VISTORIA' ? 'Registrar vistoria' : 'Cadastrar documento'}</a>`;
         } else {
             const classe = item.status === 'VENCIDO' ? 'selo-vencido' : 'selo-alerta';
 
