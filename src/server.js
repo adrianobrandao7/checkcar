@@ -12,6 +12,7 @@ const veiculoRoutes = require('./routes/veiculoRoutes');
 const documentoRoutes = require('./routes/documentoRoutes');
 const vistoriaRoutes = require('./routes/vistoriaRoutes');
 const alertaRoutes = require('./routes/alertaRoutes');
+const painelRoutes = require('./routes/painelRoutes');
 const alertaService = require('./services/alertaService');
 
 
@@ -47,6 +48,7 @@ app.use('/api/admin/veiculos', veiculoRoutes);
 app.use('/api/admin/documentos', documentoRoutes);
 app.use('/api/admin/vistorias', vistoriaRoutes);
 app.use('/api/admin/alertas', alertaRoutes);
+app.use('/api/admin/painel', painelRoutes);
 
 // Arquivos públicos
 app.use(express.static(path.join(__dirname, '../public')));
