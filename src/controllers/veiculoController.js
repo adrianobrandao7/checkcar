@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { removerArquivo, removerPastaSeVazia } = require('../services/arquivoService');
 
 // Limite de passageiros aceito no cadastro (altere aqui se precisar)
 const MAX_PASSAGEIROS = 100;
@@ -314,10 +315,96 @@ async function alterarStatus(req, res) {
     }
 }
 
+// DELETE /api/admin/veiculos/:id
+// Apaga o veículo e tudo que é dele: documentos (com os PDFs), vistorias e alertas
+async function excluir(req, res) {
+    let cliente = null;
+
+    try {
+        const { id } = req.params;
+
+        if (!idValido(id)) {
+            return res.status(400).json({ mensagem: 'ID inválido.' });
+        }
+
+        cliente = await pool.connect();
+        await cliente.query('BEGIN');
+
+        const veiculo = await cliente.query(
+            'SELECT placa FROM veiculo WHERE id = $1',
+            [id]
+        );
+
+        if (veiculo.rows.length === 0) {
+            await cliente.query('ROLLBACK');
+            return res.status(404).json({ mensagem: 'Veículo não encontrado.' });
+        }
+
+        const placa = veiculo.rows[0].placa;
+
+        // Do mais dependente para o menos dependente
+        await cliente.query(
+            `DELETE FROM alerta_leitura
+             WHERE veiculo_id = $1
+                OR alerta_id IN (SELECT id FROM alerta WHERE veiculo_id = $1)`,
+            [id]
+        );
+
+        await cliente.query('DELETE FROM alerta WHERE veiculo_id = $1', [id]);
+
+        const documentos = await cliente.query(
+            'DELETE FROM documento WHERE veiculo_id = $1 RETURNING arquivo_caminho',
+            [id]
+        );
+
+        const vistorias = await cliente.query(
+            'DELETE FROM vistoria WHERE veiculo_id = $1',
+            [id]
+        );
+
+        await cliente.query('DELETE FROM veiculo WHERE id = $1', [id]);
+
+        await cliente.query('COMMIT');
+
+        // Os PDFs só são apagados depois de o banco confirmar, para nunca
+        // ficar um registro apontando para um arquivo que não existe
+        for (const linha of documentos.rows) {
+            await removerArquivo(linha.arquivo_caminho);
+        }
+
+        await removerPastaSeVazia(id);
+
+        const plural = (n, singular, pluralTexto) => `${n} ${n === 1 ? singular : pluralTexto}`;
+
+        console.log(`[veiculos] ${placa} excluído pelo usuário ${req.usuario.id}.`);
+
+        return res.json({
+            mensagem: `Veículo ${placa} excluído, com ` +
+                `${plural(documentos.rowCount, 'documento', 'documentos')} e ` +
+                `${plural(vistorias.rowCount, 'vistoria', 'vistorias')}.`
+        });
+
+    } catch (error) {
+        if (cliente) {
+            await cliente.query('ROLLBACK').catch(() => {});
+        }
+
+        console.error('Erro ao excluir veículo:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao excluir veículo.'
+        });
+
+    } finally {
+        if (cliente) {
+            cliente.release();
+        }
+    }
+}
 module.exports = {
     listar,
     buscar,
     criar,
     atualizar,
-    alterarStatus
+    alterarStatus,
+    excluir
 };

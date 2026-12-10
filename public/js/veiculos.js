@@ -9,6 +9,8 @@
 
     const modalForm = new bootstrap.Modal(el('modal-veiculo'));
     const modalStatus = new bootstrap.Modal(el('modal-status'));
+    const modalExcluir = new bootstrap.Modal(el('modal-excluir'));
+    let alvoExclusao = null;
 
     // Quando vem de Transportadoras, a lista já abre filtrada
     const filtroInicial = new URLSearchParams(window.location.search).get('transportadora_id');
@@ -61,13 +63,15 @@
                 </div>
                 <div class="c-veiculos">${escapar(passageiros)}</div>
                 <div class="c-status">${selo}</div>
-                <div class="c-acoes">
+                                <div class="c-acoes">
                     <button type="button" class="btn btn-outline-secondary btn-sm"
                         data-acao="editar" data-id="${escapar(v.id)}">Editar</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm"
                         data-acao="status" data-id="${escapar(v.id)}">
                         ${v.ativo ? 'Desativar' : 'Reativar'}
                     </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                        data-acao="excluir" data-id="${escapar(v.id)}">Excluir</button>
                 </div>
             </li>`;
     }
@@ -298,13 +302,113 @@
         carregar();
     });
 
+        // ----- Excluir -----
+
+    async function pedirExclusao(id) {
+        const v = veiculos.find((item) => item.id === id);
+
+        if (!v) {
+            return;
+        }
+
+        alvoExclusao = { id, placa: v.placa };
+
+        el('excluir-placa').textContent = v.placa;
+        el('excluir-confirmacao').value = '';
+        el('excluir-confirmar').disabled = true;
+        el('excluir-confirmar').textContent = 'Excluir definitivamente';
+        el('aviso-excluir').classList.add('d-none');
+        el('excluir-resumo').textContent = 'Conferindo o que será apagado...';
+        modalExcluir.show();
+
+        const plural = (n, singular, pluralTexto) => `${n} ${n === 1 ? singular : pluralTexto}`;
+
+        try {
+            const [documentos, vistorias] = await Promise.all([
+                api(`/api/admin/documentos?veiculo_id=${id}&historico=true`),
+                api(`/api/admin/vistorias?veiculo_id=${id}&historico=true`)
+            ]);
+
+            // Ignora se a janela já foi fechada ou aberta para outro veículo
+            if (!alvoExclusao || alvoExclusao.id !== id) {
+                return;
+            }
+
+            el('excluir-resumo').textContent =
+                `Serão apagados o veículo ${v.placa}, ` +
+                `${plural(documentos.length, 'documento', 'documentos')} (com os PDFs), ` +
+                `${plural(vistorias.length, 'vistoria', 'vistorias')} e todos os alertas dele. ` +
+                'Se você só quer tirá-lo de circulação, use Desativar, que mantém tudo guardado.';
+
+        } catch (erro) {
+            if (alvoExclusao && alvoExclusao.id === id) {
+                el('excluir-resumo').textContent =
+                    `Serão apagados o veículo ${v.placa} e tudo que está ligado a ele: ` +
+                    'documentos, PDFs, vistorias e alertas.';
+            }
+        }
+    }
+
+    // O botão só libera quando a placa digitada confere
+    el('excluir-confirmacao').addEventListener('input', (evento) => {
+        evento.target.value = evento.target.value
+            .toUpperCase()
+            .replace(/[^A-Z0-9]/g, '')
+            .slice(0, 7);
+
+        el('excluir-confirmar').disabled =
+            !alvoExclusao || evento.target.value !== alvoExclusao.placa;
+    });
+
+    el('excluir-confirmar').addEventListener('click', async () => {
+        if (!alvoExclusao) {
+            return;
+        }
+
+        const botao = el('excluir-confirmar');
+        let resposta;
+
+        botao.disabled = true;
+        botao.textContent = 'Excluindo...';
+
+        try {
+            resposta = await api(
+                `/api/admin/veiculos/${alvoExclusao.id}`,
+                { method: 'DELETE' }
+            );
+        } catch (erro) {
+            el('aviso-excluir').textContent = erro.message;
+            el('aviso-excluir').classList.remove('d-none');
+            botao.textContent = 'Excluir definitivamente';
+            botao.disabled = false;
+            return;
+        }
+
+        alvoExclusao = null;
+        modalExcluir.hide();
+        avisarPagina(resposta.mensagem, 'success');
+        carregar();
+
+        if (window.atualizarContadorAlertas) {
+            window.atualizarContadorAlertas();
+        }
+    });
+
+    el('modal-excluir').addEventListener('shown.bs.modal', () => {
+        el('excluir-confirmacao').focus();
+    });
+
+    el('modal-excluir').addEventListener('hidden.bs.modal', () => {
+        alvoExclusao = null;
+    });
+
     // ----- Eventos da página -----
 
     el('botao-novo').addEventListener('click', () => abrirFormulario(null));
     el('busca').addEventListener('input', desenhar);
     el('filtro-transportadora').addEventListener('change', desenhar);
 
-    el('lista').addEventListener('click', (evento) => {
+       el('lista').addEventListener('click', (evento) => {
         const botao = evento.target.closest('button[data-acao]');
 
         if (!botao) {
@@ -315,6 +419,8 @@
 
         if (botao.dataset.acao === 'editar') {
             abrirFormulario(veiculos.find((v) => v.id === id));
+        } else if (botao.dataset.acao === 'excluir') {
+            pedirExclusao(id);
         } else {
             pedirStatus(id);
         }
@@ -326,5 +432,5 @@
                 carregar();
             }
         })
-        .catch(() => {});
+        .catch(() => { });
 })();

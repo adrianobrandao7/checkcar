@@ -12,5 +12,6 @@ router.get('/:id', veiculoController.buscar);
 router.post('/', veiculoController.criar);
 router.put('/:id', veiculoController.atualizar);
 router.patch('/:id/status', veiculoController.alterarStatus);
+router.delete('/:id', veiculoController.excluir);
 
 module.exports = router;
