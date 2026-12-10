@@ -329,9 +329,155 @@ async function criar(req, res) {
     }
 }
 
+
+// Itens acompanhados por veículo: 4 documentos + vistoria
+const TOTAL_ITENS = 5;
+
+const FILTROS_SITUACAO = {
+    VENCIDO: 'vencidos > 0',
+    A_VENCER: 'a_vencer > 0',
+    SEM_CADASTRO: 'sem_cadastro > 0',
+    EM_DIA: 'vencidos = 0 AND a_vencer = 0 AND sem_cadastro = 0'
+};
+
+// Escapa % e _ para a busca por texto não tratá-los como curinga
+function textoLike(texto) {
+    return `%${texto.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+// GET /api/admin/documentos/resumo
+// Uma linha por veículo ativo, com a situação de cada item.
+// Filtros: ?busca=&transportadora_id=&situacao=&pagina=&limite=
+async function resumo(req, res) {
+    try {
+        const pagina = Math.max(parseInt(req.query.pagina, 10) || 1, 1);
+        const limite = Math.min(Math.max(parseInt(req.query.limite, 10) || 20, 1), 100);
+
+        const busca = typeof req.query.busca === 'string'
+            ? req.query.busca.trim().slice(0, 60)
+            : '';
+        const transportadoraId = typeof req.query.transportadora_id === 'string'
+            ? req.query.transportadora_id
+            : '';
+        const situacao = typeof req.query.situacao === 'string'
+            ? req.query.situacao
+            : '';
+
+        if (transportadoraId && !idValido(transportadoraId)) {
+            return res.status(400).json({ mensagem: 'Transportadora inválida.' });
+        }
+
+        if (situacao && !FILTROS_SITUACAO[situacao]) {
+            return res.status(400).json({ mensagem: 'Situação inválida.' });
+        }
+
+        const condicoes = ['v.ativo = TRUE'];
+        const parametros = [];
+
+        if (transportadoraId) {
+            parametros.push(transportadoraId);
+            condicoes.push(`v.transportadora_id = $${parametros.length}`);
+        }
+
+        if (busca) {
+            const partes = [];
+            const placa = busca.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const digitos = busca.replace(/\D/g, '');
+
+            parametros.push(textoLike(busca));
+            partes.push(`t.nome ILIKE $${parametros.length}`);
+
+            if (placa) {
+                parametros.push(textoLike(placa));
+                partes.push(`v.placa ILIKE $${parametros.length}`);
+            }
+
+            if (digitos) {
+                parametros.push(textoLike(digitos));
+                partes.push(`v.renavam LIKE $${parametros.length}`);
+            }
+
+            condicoes.push(`(${partes.join(' OR ')})`);
+        }
+
+        const filtroSituacao = situacao ? FILTROS_SITUACAO[situacao] : 'TRUE';
+
+        parametros.push(limite, (pagina - 1) * limite);
+        const posLimite = parametros.length - 1;
+        const posOffset = parametros.length;
+
+        const resultado = await pool.query(
+            `WITH itens AS (
+                SELECT veiculo_id, tipo, data_validade
+                FROM documento
+                WHERE situacao = 'VIGENTE'
+                UNION ALL
+                SELECT veiculo_id, 'VISTORIA'::varchar, data_validade
+                FROM vistoria
+                WHERE situacao = 'VIGENTE'
+            ),
+            resumo AS (
+                SELECT v.id,
+                       v.placa,
+                       v.qtd_passageiros,
+                       t.nome AS transportadora_nome,
+                       COALESCE(
+                           json_object_agg(
+                               i.tipo,
+                               json_build_object(
+                                   'data_validade', to_char(i.data_validade, 'YYYY-MM-DD'),
+                                   'dias_para_vencer', (i.data_validade - ${HOJE})
+                               )
+                           ) FILTER (WHERE i.tipo IS NOT NULL),
+                           '{}'::json
+                       ) AS itens,
+                       COUNT(*) FILTER (WHERE i.data_validade < ${HOJE})::int AS vencidos,
+                       COUNT(*) FILTER (
+                           WHERE i.data_validade >= ${HOJE}
+                             AND i.data_validade <= ${HOJE} + 30
+                       )::int AS a_vencer,
+                       (${TOTAL_ITENS} - COUNT(i.tipo))::int AS sem_cadastro
+                FROM veiculo v
+                JOIN transportadora t ON t.id = v.transportadora_id
+                LEFT JOIN itens i ON i.veiculo_id = v.id
+                WHERE ${condicoes.join(' AND ')}
+                GROUP BY v.id, t.nome
+            )
+            SELECT *, COUNT(*) OVER()::int AS total
+            FROM resumo
+            WHERE ${filtroSituacao}
+            ORDER BY (vencidos > 0) DESC,
+                     (a_vencer > 0) DESC,
+                     (sem_cadastro > 0) DESC,
+                     placa ASC
+            LIMIT $${posLimite} OFFSET $${posOffset}`,
+            parametros
+        );
+
+        const total = resultado.rows.length > 0 ? resultado.rows[0].total : 0;
+
+        return res.json({
+            total,
+            pagina,
+            limite,
+            veiculos: resultado.rows.map(({ total: _total, ...veiculo }) => veiculo)
+        });
+
+    } catch (error) {
+        console.error('Erro ao resumir documentos por veículo:', error);
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar os veículos.'
+        });
+    }
+}
+
+
+
+
 module.exports = {
     listar,
     buscar,
     baixar,
-    criar
+    criar, 
+    resumo
 };

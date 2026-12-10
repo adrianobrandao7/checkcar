@@ -9,6 +9,7 @@ const router = express.Router();
 router.use(autenticar, permitirPerfis('ADMIN_SUPER'));
 
 router.get('/', documentoController.listar);
+router.get('/resumo', documentoController.resumo);
 router.get('/:id', documentoController.buscar);
 router.get('/:id/arquivo', documentoController.baixar);
 router.post('/', receberPdf, documentoController.criar);

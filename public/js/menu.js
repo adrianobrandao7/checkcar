@@ -5,7 +5,7 @@
             { rotulo: 'Alertas', href: '/alertas.html', icone: 'bi-bell', pronto: true },
             { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: true },
             { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: true },
-            { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: true },
+            { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: true, alias: ['/veiculo.html'] },
             { rotulo: 'Vistorias', href: '/vistorias.html', icone: 'bi-clipboard-check', pronto: true }
         ]
     };
@@ -14,7 +14,7 @@
         ? '/index.html'
         : window.location.pathname;
 
-       function htmlMenu(itens) {
+    function htmlMenu(itens) {
         const linhas = itens.map((item) => {
             const miolo =
                 `<i class="bi ${item.icone}" aria-hidden="true"></i><span>${item.rotulo}</span>`;
@@ -28,7 +28,7 @@
                 ? '<span class="menu-contador d-none" data-contador="alertas" title="Alertas não lidos"></span>'
                 : '';
 
-            const ativo = item.href === caminho;
+            const ativo = item.href === caminho || (item.alias || []).includes(caminho);
 
             return `<li><a class="menu-link${ativo ? ' ativo' : ''}" href="${item.href}"` +
                 `${ativo ? ' aria-current="page"' : ''}>${miolo}${contador}</a></li>`;
@@ -105,7 +105,7 @@
         window.location.href = '/login.html';
     }
 
-        // Atualiza o contador de alertas não lidos do menu
+    // Atualiza o contador de alertas não lidos do menu
     async function atualizarContadorAlertas() {
         try {
             const { nao_lidos } = await api('/api/admin/alertas/resumo');
@@ -130,7 +130,7 @@
         } catch (erro) {
             // Sessão expirada: o api.js já está levando para o login
             if (erro.status === 401) {
-                return new Promise(() => {});
+                return new Promise(() => { });
             }
 
             conteudo.innerHTML =
@@ -143,7 +143,7 @@
 
         montarEstrutura(usuario, itens);
 
-                if (usuario.perfil === 'ADMIN_SUPER') {
+        if (usuario.perfil === 'ADMIN_SUPER') {
             atualizarContadorAlertas();
         }
 

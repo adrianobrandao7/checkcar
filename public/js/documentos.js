@@ -1,384 +1,218 @@
 (function () {
     const el = (id) => document.getElementById(id);
 
-    const TIPOS_DOC = ['CRLV', 'LAUDO_TECNICO', 'LICENCA_VIAGEM', 'APOLICE'];
+    const LIMITE = 20;
 
-    // Deve ser igual ao limite de src/middlewares/upload.js
-    const MAX_TAMANHO_MB = 10;
+    const ITENS = [
+        { tipo: 'CRLV', rotulo: 'CRLV' },
+        { tipo: 'LAUDO_TECNICO', rotulo: 'Laudo' },
+        { tipo: 'LICENCA_VIAGEM', rotulo: 'Licença' },
+        { tipo: 'APOLICE', rotulo: 'Apólice' },
+        { tipo: 'VISTORIA', rotulo: 'Vistoria' }
+    ];
 
-    let documentos = [];
-    let veiculos = [];
-    let mapaVeiculos = new Map();
-    let temporizadorAviso = null;
-
-    const modalForm = new bootstrap.Modal(el('modal-documento'));
-
-    // Parâmetros vindos de outras telas (por exemplo, do Painel)
+    // Links antigos (Painel e Alertas) levam direto ao quadro do documento
     const params = new URLSearchParams(window.location.search);
-    let abrirNovo = params.get('novo') === '1';
-    let filtroVeiculo = !abrirNovo && /^\d+$/.test(params.get('veiculo_id') || '')
-        ? params.get('veiculo_id')
-        : null;
+    const veiculoAntigo = params.get('veiculo_id') || '';
 
-    // ----- Avisos -----
+    if (params.get('novo') === '1' && /^\d+$/.test(veiculoAntigo)) {
+        const tipo = params.get('tipo');
 
-    function avisarPagina(texto, tipo) {
-        const caixa = el('aviso-pagina');
-
-        caixa.className = `alert alert-${tipo} mt-4`;
-        caixa.setAttribute('role', tipo === 'danger' ? 'alert' : 'status');
-        caixa.textContent = texto;
-
-        clearTimeout(temporizadorAviso);
-
-        if (tipo === 'success') {
-            temporizadorAviso = setTimeout(() => caixa.classList.add('d-none'), 5000);
-        }
+        window.location.replace(
+            `/veiculo.html?id=${veiculoAntigo}` +
+            (tipo ? `&enviar=${encodeURIComponent(tipo)}` : '')
+        );
+        return;
     }
 
-    function avisoForm(texto) {
-        const caixa = el('aviso-form');
-
-        caixa.textContent = texto || '';
-        caixa.classList.toggle('d-none', !texto);
-    }
+    let pagina = 1;
+    let total = 0;
+    let requisicao = 0;
+    let temporizadorBusca = null;
 
     // ----- Lista -----
 
-    function selo(d) {
-        if (d.situacao === 'SUBSTITUIDO') {
-            return '<span class="selo selo-pendente">Substituído</span>';
+    function chip(item, dados) {
+        const nome = NOMES_ITEM[item.tipo];
+        let classe;
+        let icone;
+        let texto;
+
+        if (!dados) {
+            classe = 'chip-pendente';
+            icone = 'bi-dash-circle-fill';
+            texto = 'sem cadastro';
+        } else if (dados.dias_para_vencer < 0) {
+            classe = 'chip-vencido';
+            icone = 'bi-x-circle-fill';
+            texto = descreverValidade(dados.dias_para_vencer).toLowerCase();
+        } else if (dados.dias_para_vencer <= 30) {
+            classe = 'chip-alerta';
+            icone = 'bi-exclamation-triangle-fill';
+            texto = descreverValidade(dados.dias_para_vencer).toLowerCase();
+        } else {
+            classe = 'chip-ok';
+            icone = 'bi-check-circle-fill';
+            texto = `válido até ${formatarData(dados.data_validade)}`;
         }
 
-        if (d.status_validade === 'VENCIDO') {
-            return `<span class="selo selo-vencido">${escapar(descreverValidade(d.dias_para_vencer))}</span>`;
-        }
-
-        if (d.status_validade === 'A_VENCER') {
-            return `<span class="selo selo-alerta">${escapar(descreverValidade(d.dias_para_vencer))}</span>`;
-        }
-
-        return '<span class="selo selo-ok">Em dia</span>';
+        return `<span class="chip ${classe}" title="${escapar(nome)}: ${escapar(texto)}">` +
+            `<i class="bi ${icone}" aria-hidden="true"></i>${escapar(item.rotulo)}` +
+            `<span class="visually-hidden">: ${escapar(texto)}</span></span>`;
     }
 
-    function linha(d) {
-        const veiculo = mapaVeiculos.get(d.veiculo_id);
-        const empresa = veiculo ? veiculo.transportadora_nome : '';
-        const vigente = d.situacao === 'VIGENTE';
-        const tamanho = formatarTamanho(d.arquivo_tamanho);
+    function linha(v) {
+        const chips = ITENS.map((item) => chip(item, v.itens[item.tipo])).join('');
+        const passageiros = `${v.qtd_passageiros} ${Number(v.qtd_passageiros) === 1 ? 'passageiro' : 'passageiros'}`;
 
         return `
-            <li class="${vigente ? '' : 'historico'}">
-                <div class="d-ident">
-                    <span class="placa-mini">${escapar(d.placa)}</span>
-                    <div class="item-sub mt-1">${escapar(empresa)}</div>
-                </div>
-                <div class="d-doc">
-                    <div class="item-titulo">${escapar(NOMES_ITEM[d.tipo] || d.tipo)}</div>
-                    <div class="item-sub">
-                        <span>${escapar(d.arquivo_nome)}${tamanho ? ` (${escapar(tamanho)})` : ''}</span>
+            <li>
+                <a class="frota-linha" href="/veiculo.html?id=${encodeURIComponent(v.id)}">
+                    <div>
+                        <span class="placa-mini">${escapar(v.placa)}</span>
+                        <div class="item-sub mt-1">${escapar(v.transportadora_nome)}</div>
+                        <div class="item-sub">${escapar(passageiros)}</div>
                     </div>
-                    <div class="item-sub">Emitido em ${escapar(formatarData(d.data_emissao))}</div>
-                </div>
-                <div class="d-situacao item-situacao">
-                    ${selo(d)}
-                    <small>Validade ${escapar(formatarData(d.data_validade))}</small>
-                </div>
-                <div class="d-acoes">
-                    <a class="btn btn-outline-secondary btn-sm"
-                        href="/api/admin/documentos/${escapar(d.id)}/arquivo?visualizar=true"
-                        target="_blank" rel="noopener">Ver</a>
-                    <a class="btn btn-outline-secondary btn-sm"
-                        href="/api/admin/documentos/${escapar(d.id)}/arquivo" download>Baixar</a>
-                    ${vigente
-                        ? `<button type="button" class="btn btn-primary btn-sm"
-                            data-acao="renovar" data-id="${escapar(d.id)}">Renovar</button>`
-                        : ''}
-                </div>
+                    <div class="frota-chips">${chips}</div>
+                    <i class="bi bi-chevron-right frota-seta" aria-hidden="true"></i>
+                </a>
             </li>`;
     }
 
-    function desenhar() {
-        const termo = normalizar(el('busca').value.trim());
-        const termoPlaca = termo.replace(/[^a-z0-9]/g, '');
-        const tipo = el('filtro-tipo').value;
-        const situacao = el('filtro-situacao').value;
-        const historico = el('mostrar-historico').checked;
+    function filtrosAtivos() {
+        return el('busca').value.trim() !== '' ||
+            el('filtro-transportadora').value !== '' ||
+            el('filtro-situacao').value !== '';
+    }
 
-        const filtrados = documentos.filter((d) => {
-            if (filtroVeiculo && d.veiculo_id !== filtroVeiculo) {
-                return false;
-            }
+    function desenharPaginacao() {
+        const paginas = Math.max(Math.ceil(total / LIMITE), 1);
 
-            if (!historico && d.situacao !== 'VIGENTE') {
-                return false;
-            }
+        el('paginacao').classList.toggle('d-none', paginas <= 1);
+        el('pag-info').textContent = `Página ${pagina} de ${paginas}`;
+        el('pag-anterior').disabled = pagina <= 1;
+        el('pag-proxima').disabled = pagina >= paginas;
+    }
 
-            if (tipo && d.tipo !== tipo) {
-                return false;
-            }
-
-            if (situacao && (d.situacao !== 'VIGENTE' || d.status_validade !== situacao)) {
-                return false;
-            }
-
-            if (!termo) {
-                return true;
-            }
-
-            const veiculo = mapaVeiculos.get(d.veiculo_id);
-            const empresa = veiculo ? normalizar(veiculo.transportadora_nome) : '';
-
-            return (termoPlaca !== '' && normalizar(d.placa).includes(termoPlaca)) ||
-                empresa.includes(termo) ||
-                normalizar(d.arquivo_nome).includes(termo);
+    async function carregar() {
+        const minha = ++requisicao;
+        const consulta = new URLSearchParams({
+            pagina: String(pagina),
+            limite: String(LIMITE)
         });
+
+        const busca = el('busca').value.trim();
+
+        if (busca) {
+            consulta.set('busca', busca);
+        }
+
+        if (el('filtro-transportadora').value) {
+            consulta.set('transportadora_id', el('filtro-transportadora').value);
+        }
+
+        if (el('filtro-situacao').value) {
+            consulta.set('situacao', el('filtro-situacao').value);
+        }
+
+        el('aviso-pagina').classList.add('d-none');
+
+        let dados;
+
+        try {
+            dados = await api(`/api/admin/documentos/resumo?${consulta}`);
+        } catch (erro) {
+            if (minha !== requisicao) {
+                return;
+            }
+
+            el('lista').innerHTML = '';
+            el('paginacao').classList.add('d-none');
+            el('vazio').textContent = 'Não foi possível carregar os veículos.';
+            el('vazio').classList.remove('d-none');
+
+            el('aviso-pagina').className = 'alert alert-danger mt-4';
+            el('aviso-pagina').setAttribute('role', 'alert');
+            el('aviso-pagina').textContent = erro.message;
+            return;
+        }
+
+        // Uma resposta antiga não pode sobrescrever a mais recente
+        if (minha !== requisicao) {
+            return;
+        }
+
+        // A página deixou de existir (por exemplo, depois de filtrar)
+        if (dados.veiculos.length === 0 && pagina > 1) {
+            pagina = 1;
+            carregar();
+            return;
+        }
+
+        total = dados.total;
+
+        el('contagem').textContent = total === 0
+            ? ''
+            : `${total} veículo${total === 1 ? '' : 's'}`;
+
+        el('lista').innerHTML = dados.veiculos.map(linha).join('');
 
         const vazio = el('vazio');
 
-        el('contagem').textContent = documentos.length === 0
-            ? ''
-            : `${filtrados.length} documento${filtrados.length === 1 ? '' : 's'}`;
-
-        el('lista').innerHTML = filtrados.map(linha).join('');
-
-        if (documentos.length === 0) {
-            vazio.textContent = 'Nenhum documento cadastrado ainda. Use "Novo documento" para enviar o primeiro PDF.';
-            vazio.classList.remove('d-none');
-        } else if (filtrados.length === 0) {
-            vazio.textContent = 'Nenhum documento encontrado com esses filtros.';
+        if (dados.veiculos.length === 0) {
+            vazio.innerHTML = filtrosAtivos()
+                ? 'Nenhum veículo encontrado com esses filtros.'
+                : 'Nenhum veículo ativo cadastrado ainda. Cadastre em <a href="/veiculos.html">Veículos</a>.';
             vazio.classList.remove('d-none');
         } else {
             vazio.classList.add('d-none');
         }
 
-        // Aviso de filtro por veículo
-        const veiculoFiltrado = filtroVeiculo ? mapaVeiculos.get(filtroVeiculo) : null;
-
-        el('filtro-veiculo').classList.toggle('d-none', !veiculoFiltrado);
-
-        if (veiculoFiltrado) {
-            el('filtro-veiculo-texto').textContent =
-                `Mostrando só o veículo ${veiculoFiltrado.placa} (${veiculoFiltrado.transportadora_nome}).`;
-        }
+        desenharPaginacao();
     }
 
-    async function carregar() {
-        try {
-            [documentos, veiculos] = await Promise.all([
-                api('/api/admin/documentos?historico=true'),
-                api('/api/admin/veiculos')
-            ]);
-
-            mapaVeiculos = new Map(veiculos.map((v) => [v.id, v]));
-
-            desenhar();
-
-        } catch (erro) {
-            el('lista').innerHTML = '';
-            el('vazio').textContent = 'Não foi possível carregar os documentos.';
-            el('vazio').classList.remove('d-none');
-            avisarPagina(erro.message, 'danger');
-        }
+    function recomecar() {
+        pagina = 1;
+        carregar();
     }
 
-    // ----- Envio e renovação -----
+    // ----- Eventos -----
 
-    function veiculosAtivos() {
-        return veiculos
-            .filter((v) => v.ativo)
-            .sort((a, b) => a.placa.localeCompare(b.placa));
-    }
+    el('busca').addEventListener('input', () => {
+        clearTimeout(temporizadorBusca);
+        temporizadorBusca = setTimeout(recomecar, 300);
+    });
 
-    function montarSelecaoVeiculos(selecionado) {
-        const ativos = veiculosAtivos();
+    el('filtro-transportadora').addEventListener('change', recomecar);
+    el('filtro-situacao').addEventListener('change', recomecar);
 
-        el('campo-veiculo').innerHTML =
-            '<option value="">Selecione...</option>' +
-            ativos.map((v) =>
-                `<option value="${escapar(v.id)}">${escapar(v.placa)} (${escapar(v.transportadora_nome)})</option>`
-            ).join('');
-
-        if (selecionado && ativos.some((v) => v.id === selecionado)) {
-            el('campo-veiculo').value = selecionado;
+    el('pag-anterior').addEventListener('click', () => {
+        if (pagina > 1) {
+            pagina -= 1;
+            carregar();
         }
+    });
 
-        return ativos.length;
-    }
-
-    // Avisa quando o envio vai substituir um documento vigente
-    function documentoVigente() {
-        const veiculoId = el('campo-veiculo').value;
-        const tipo = el('campo-tipo').value;
-
-        if (!veiculoId || !tipo) {
-            return null;
-        }
-
-        return documentos.find((d) =>
-            d.veiculo_id === veiculoId && d.tipo === tipo && d.situacao === 'VIGENTE'
-        ) || null;
-    }
-
-    function atualizarDica() {
-        const vigente = documentoVigente();
-        const dica = el('dica-substituicao');
-
-        if (!vigente) {
-            dica.classList.add('d-none');
-            return;
-        }
-
-        dica.textContent =
-            `Já existe um documento vigente deste tipo (${NOMES_ITEM[vigente.tipo]}), ` +
-            `com validade em ${formatarData(vigente.data_validade)}. ` +
-            'Este envio o substitui, e o anterior fica guardado no histórico.';
-        dica.classList.remove('d-none');
-    }
-
-    function abrirFormulario(prefill) {
-        const dados = prefill || {};
-        const total = montarSelecaoVeiculos(dados.veiculo_id);
-
-        el('form-documento').reset();
-        el('campo-veiculo').value = '';
-        montarSelecaoVeiculos(dados.veiculo_id);
-        el('campo-tipo').value = TIPOS_DOC.includes(dados.tipo) ? dados.tipo : '';
-
-        el('modal-titulo').textContent = documentoVigente() ? 'Renovar documento' : 'Novo documento';
-
-        atualizarDica();
-        avisoForm(total === 0 ? 'Cadastre um veículo ativo antes de enviar documentos.' : '');
-        modalForm.show();
-    }
-
-    function enviando(sim) {
-        el('botao-salvar').disabled = sim;
-        el('botao-salvar').textContent = sim ? 'Enviando...' : 'Enviar documento';
-    }
-
-    el('form-documento').addEventListener('submit', async (evento) => {
-        evento.preventDefault();
-        avisoForm('');
-
-        const veiculoId = el('campo-veiculo').value;
-        const tipo = el('campo-tipo').value;
-        const emissao = el('campo-emissao').value;
-        const validade = el('campo-validade').value;
-        const arquivo = el('campo-arquivo').files[0];
-
-        if (!veiculoId || !tipo || !emissao || !validade) {
-            avisoForm('Preencha veículo, tipo, data de emissão e data de validade.');
-            return;
-        }
-
-        if (validade < emissao) {
-            avisoForm('A validade não pode ser anterior à emissão.');
-            return;
-        }
-
-        if (!arquivo) {
-            avisoForm('Escolha o arquivo PDF.');
-            return;
-        }
-
-        if (!/\.pdf$/i.test(arquivo.name)) {
-            avisoForm('Envie um arquivo PDF.');
-            return;
-        }
-
-        if (arquivo.size === 0) {
-            avisoForm('O arquivo está vazio.');
-            return;
-        }
-
-        if (arquivo.size > MAX_TAMANHO_MB * 1024 * 1024) {
-            avisoForm(`Arquivo muito grande. O limite é de ${MAX_TAMANHO_MB} MB.`);
-            return;
-        }
-
-        const substitui = documentoVigente() !== null;
-        const corpo = new FormData();
-
-        corpo.append('veiculo_id', veiculoId);
-        corpo.append('tipo', tipo);
-        corpo.append('data_emissao', emissao);
-        corpo.append('data_validade', validade);
-        corpo.append('arquivo', arquivo);
-
-        enviando(true);
-
-        let resposta;
-
-        try {
-            resposta = await api('/api/admin/documentos', { method: 'POST', body: corpo });
-        } catch (erro) {
-            avisoForm(erro.message);
-            return;
-        } finally {
-            enviando(false);
-        }
-
-        modalForm.hide();
-        avisarPagina(
-            substitui
-                ? 'Documento renovado. O anterior foi para o histórico.'
-                : resposta.mensagem,
-            'success'
-        );
+    el('pag-proxima').addEventListener('click', () => {
+        pagina += 1;
         carregar();
     });
 
-    el('campo-veiculo').addEventListener('change', atualizarDica);
-    el('campo-tipo').addEventListener('change', atualizarDica);
+    async function montarFiltroTransportadoras() {
+        try {
+            const transportadoras = await api('/api/admin/transportadoras');
 
-    el('modal-documento').addEventListener('shown.bs.modal', () => {
-        const campos = ['campo-veiculo', 'campo-tipo', 'campo-emissao'];
-        const primeiroVazio = campos.find((id) => !el(id).value) || 'campo-arquivo';
-
-        el(primeiroVazio).focus();
-    });
-
-    // ----- Eventos da página -----
-
-    el('botao-novo').addEventListener('click', () =>
-        abrirFormulario({ veiculo_id: filtroVeiculo })
-    );
-
-    el('busca').addEventListener('input', desenhar);
-    el('filtro-tipo').addEventListener('change', desenhar);
-    el('filtro-situacao').addEventListener('change', desenhar);
-    el('mostrar-historico').addEventListener('change', desenhar);
-
-    el('limpar-filtro-veiculo').addEventListener('click', () => {
-        filtroVeiculo = null;
-        window.history.replaceState(null, '', '/documentos.html');
-        desenhar();
-    });
-
-    el('lista').addEventListener('click', (evento) => {
-        const botao = evento.target.closest('button[data-acao="renovar"]');
-
-        if (!botao) {
-            return;
+            el('filtro-transportadora').insertAdjacentHTML(
+                'beforeend',
+                transportadoras
+                    .filter((t) => t.ativo)
+                    .map((t) => `<option value="${escapar(t.id)}">${escapar(t.nome)}</option>`)
+                    .join('')
+            );
+        } catch (erro) {
+            // Sem o filtro a lista continua funcionando
         }
-
-        const documento = documentos.find((d) => d.id === botao.dataset.id);
-
-        if (documento) {
-            abrirFormulario({ veiculo_id: documento.veiculo_id, tipo: documento.tipo });
-        }
-    });
-
-    // Opções de tipo (filtro e formulário)
-    el('filtro-tipo').insertAdjacentHTML(
-        'beforeend',
-        TIPOS_DOC.map((t) => `<option value="${t}">${escapar(NOMES_ITEM[t])}</option>`).join('')
-    );
-
-    el('campo-tipo').innerHTML =
-        '<option value="">Selecione...</option>' +
-        TIPOS_DOC.map((t) => `<option value="${t}">${escapar(NOMES_ITEM[t])}</option>`).join('');
+    }
 
     window.sessaoPronta
         .then(async (usuario) => {
@@ -386,17 +220,8 @@
                 return;
             }
 
-            await carregar();
-
-            // Vindo do Painel: abre o formulário já preenchido
-            if (abrirNovo) {
-                abrirNovo = false;
-                window.history.replaceState(null, '', '/documentos.html');
-                abrirFormulario({
-                    veiculo_id: params.get('veiculo_id'),
-                    tipo: params.get('tipo')
-                });
-            }
+            await montarFiltroTransportadoras();
+            carregar();
         })
         .catch(() => {});
 })();

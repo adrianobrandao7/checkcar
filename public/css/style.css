@@ -782,3 +782,319 @@ a.menu-link:hover {
     color: var(--ck-cinza);
     font-size: 0.875rem;
 }
+
+/* ===== Documentos: lista de veículos ===== */
+
+.frota {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.frota li {
+    border-bottom: 1px solid var(--ck-linha);
+}
+
+.frota li:last-child {
+    border-bottom: 0;
+}
+
+.frota-linha {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding: 1rem 1.5rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.frota-linha:hover {
+    background: #F7F9FE;
+    color: inherit;
+}
+
+.frota-linha:focus-visible {
+    outline: 2px solid var(--ck-azul);
+    outline-offset: -2px;
+}
+
+.frota-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.frota-seta {
+    color: var(--ck-cinza);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.chip-ok {
+    background: var(--ck-ok-fundo);
+    color: var(--ck-ok-texto);
+}
+
+.chip-alerta {
+    background: var(--ck-alerta-fundo);
+    color: var(--ck-alerta-texto);
+}
+
+.chip-vencido {
+    background: var(--ck-vencido-fundo);
+    color: var(--ck-vencido-texto);
+}
+
+.chip-pendente {
+    background: #E7EAF0;
+    color: #3E4757;
+}
+
+.legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.paginacao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.5rem;
+    border-top: 1px solid var(--ck-linha);
+    color: var(--ck-cinza);
+    font-size: 0.875rem;
+}
+
+@media (max-width: 991.98px) {
+    .frota-linha {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 1rem;
+    }
+
+    .frota-seta {
+        display: none;
+    }
+}
+
+/* ===== Documentos: tela do veículo ===== */
+
+.voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    color: var(--ck-cinza);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.voltar:hover {
+    color: var(--ck-azul);
+}
+
+.veiculo-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+}
+
+.placa-titulo {
+    margin: 0;
+}
+
+.placa-mini.placa-grande {
+    padding: 0.1rem 1rem 0.2rem;
+    border-top-width: 9px;
+    border-radius: 8px;
+    font-size: 2.25rem;
+}
+
+.cartoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.cartao-doc {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    background: #FFFFFF;
+    border: 1px solid var(--ck-linha);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+.cartao-doc.arrastando {
+    border: 1px dashed var(--ck-azul);
+    background: #F3F6FD;
+}
+
+.cartao-doc.destaque {
+    box-shadow: 0 0 0 3px rgba(21, 62, 155, 0.35);
+}
+
+.cartao-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.cartao-topo h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+}
+
+.zona {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 1.75rem 1rem;
+    border: 2px dashed #B7C2D8;
+    border-radius: var(--bs-border-radius);
+    background: #FAFBFD;
+    color: var(--ck-cinza);
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+}
+
+.zona i {
+    font-size: 1.75rem;
+    color: var(--ck-azul);
+}
+
+.zona:hover {
+    border-color: var(--ck-azul);
+    color: var(--ck-azul);
+}
+
+.zona:focus-visible {
+    outline: 2px solid var(--ck-azul);
+    outline-offset: 2px;
+}
+
+.cartao-arquivo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.cartao-arquivo i {
+    flex-shrink: 0;
+    font-size: 1.75rem;
+    color: var(--ck-azul);
+}
+
+.cartao-arquivo div {
+    min-width: 0;
+}
+
+.cartao-arquivo strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.cartao-datas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+}
+
+.cartao-datas dt {
+    color: var(--ck-cinza);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.cartao-datas dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.cartao-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.dica-arrastar {
+    margin: 0;
+    color: var(--ck-cinza);
+    font-size: 0.8125rem;
+}
+
+.historico-doc summary {
+    color: var(--ck-cinza);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.historico-doc ul {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+}
+
+.historico-doc li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--ck-linha);
+    font-size: 0.875rem;
+}
+
+.historico-doc small {
+    display: block;
+    color: var(--ck-cinza);
+    overflow-wrap: anywhere;
+}
+
+.resumo-arquivo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--bs-border-radius);
+    background: var(--ck-fundo);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.resumo-arquivo i {
+    color: var(--ck-azul);
+}
+
+@media (max-width: 991.98px) {
+    .cartoes {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

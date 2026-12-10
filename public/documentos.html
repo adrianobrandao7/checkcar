@@ -30,118 +30,70 @@
         <div class="pagina-cabecalho">
             <div>
                 <h1 class="pagina-titulo">Documentos</h1>
-                <p class="pagina-subtitulo">CRLV, laudo técnico, licença de viagem e apólice de cada veículo.</p>
+                <p class="pagina-subtitulo">
+                    Um veículo por linha. Abra um veículo para ver e enviar os PDFs dele.
+                </p>
             </div>
-            <button type="button" class="btn btn-primary" id="botao-novo">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i> Novo documento
-            </button>
         </div>
 
         <div id="aviso-pagina" class="alert mt-4 d-none"></div>
 
-        <div class="aviso-filtro d-none" id="filtro-veiculo">
-            <span id="filtro-veiculo-texto"></span>
-            <button type="button" class="btn btn-link btn-sm p-0" id="limpar-filtro-veiculo">
-                Ver todos
-            </button>
-        </div>
-
         <div class="barra-ferramentas">
             <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
                 <div class="busca">
-                    <label for="busca" class="visually-hidden">Buscar documento</label>
+                    <label for="busca" class="visually-hidden">Buscar veículo</label>
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <input
                         type="search"
                         class="form-control"
                         id="busca"
-                        placeholder="Buscar por placa ou transportadora"
+                        placeholder="Buscar por placa, RENAVAM ou transportadora"
                         autocomplete="off"
                     >
                 </div>
                 <div class="filtro">
-                    <label for="filtro-tipo" class="visually-hidden">Filtrar por tipo</label>
-                    <select class="form-select" id="filtro-tipo">
-                        <option value="">Todos os tipos</option>
+                    <label for="filtro-transportadora" class="visually-hidden">Filtrar por transportadora</label>
+                    <select class="form-select" id="filtro-transportadora">
+                        <option value="">Todas as transportadoras</option>
                     </select>
                 </div>
                 <div class="filtro">
                     <label for="filtro-situacao" class="visually-hidden">Filtrar por situação</label>
                     <select class="form-select" id="filtro-situacao">
                         <option value="">Todas as situações</option>
-                        <option value="VENCIDO">Vencidos</option>
-                        <option value="A_VENCER">Vencem em até 30 dias</option>
-                        <option value="EM_DIA">Em dia</option>
+                        <option value="VENCIDO">Com item vencido</option>
+                        <option value="A_VENCER">Com item vencendo em 30 dias</option>
+                        <option value="SEM_CADASTRO">Com item sem cadastro</option>
+                        <option value="EM_DIA">Tudo em dia</option>
                     </select>
-                </div>
-                <div class="form-check form-switch ms-1">
-                    <input class="form-check-input" type="checkbox" role="switch" id="mostrar-historico">
-                    <label class="form-check-label" for="mostrar-historico">Mostrar histórico</label>
                 </div>
             </div>
             <span class="contagem-lista" id="contagem"></span>
         </div>
 
-        <section class="bloco" aria-label="Lista de documentos">
-            <ul class="lista-docs" id="lista"></ul>
+        <div class="legenda" aria-label="Legenda">
+            <span class="chip chip-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Em dia</span>
+            <span class="chip chip-alerta"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>Vence em até 30 dias</span>
+            <span class="chip chip-vencido"><i class="bi bi-x-circle-fill" aria-hidden="true"></i>Vencido</span>
+            <span class="chip chip-pendente"><i class="bi bi-dash-circle-fill" aria-hidden="true"></i>Sem cadastro</span>
+        </div>
+
+        <section class="bloco" aria-label="Lista de veículos">
+            <ul class="frota" id="lista"></ul>
             <p class="lista-vazia" id="vazio">Carregando...</p>
+
+            <nav class="paginacao d-none" id="paginacao" aria-label="Paginação">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-anterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                </button>
+                <span id="pag-info"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-proxima">
+                    Próxima <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
         </section>
 
     </main>
-
-    <!-- Envio de documento -->
-    <div class="modal fade" id="modal-documento" tabindex="-1"
-        aria-labelledby="modal-titulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <form class="modal-content" id="form-documento" novalidate>
-                <div class="modal-header">
-                    <h2 class="modal-title fs-5 fw-bold" id="modal-titulo">Novo documento</h2>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"
-                        aria-label="Fechar"></button>
-                </div>
-
-                <div class="modal-body">
-                    <div id="aviso-form" class="alert alert-danger d-none" role="alert"></div>
-
-                    <div class="mb-3">
-                        <label for="campo-veiculo" class="form-label">Veículo</label>
-                        <select class="form-select" id="campo-veiculo" required></select>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="campo-tipo" class="form-label">Tipo de documento</label>
-                        <select class="form-select" id="campo-tipo" required></select>
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-sm-6">
-                            <label for="campo-emissao" class="form-label">Data de emissão</label>
-                            <input type="date" class="form-control" id="campo-emissao" required>
-                        </div>
-                        <div class="col-sm-6">
-                            <label for="campo-validade" class="form-label">Data de validade</label>
-                            <input type="date" class="form-control" id="campo-validade" required>
-                        </div>
-                    </div>
-
-                    <div id="dica-substituicao" class="alert alert-info d-none" role="status"></div>
-
-                    <div>
-                        <label for="campo-arquivo" class="form-label">Arquivo PDF</label>
-                        <input type="file" class="form-control" id="campo-arquivo"
-                            accept="application/pdf,.pdf" required>
-                        <div class="form-text">Somente PDF, até 10 MB.</div>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary"
-                        data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" id="botao-salvar">Enviar documento</button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/util.js"></script>
