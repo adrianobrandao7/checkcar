@@ -765,3 +765,20 @@ a.menu-link:hover {
         justify-content: flex-start;
     }
 }
+
+/* ===== Tela de alertas ===== */
+
+.lista-docs li.nao-lido {
+    background: #F7F9FE;
+    box-shadow: inset 4px 0 0 var(--ck-azul);
+}
+
+.lista-docs li.lido .item-titulo {
+    color: var(--ck-cinza);
+}
+
+.d-acoes .rotulo-lido {
+    align-self: center;
+    color: var(--ck-cinza);
+    font-size: 0.875rem;
+}

@@ -9,7 +9,8 @@ const NOMES = {
     VISTORIA: 'Vistoria'
 };
 
-// Só alertas de veículos ativos cujo item ainda é o vigente
+// Só alertas de veículos ativos cujo item ainda é o vigente,
+// e só o aviso mais recente de cada item (30, 15, 7, 1 ou 0 dias)
 const BASE = `
     FROM alerta a
     JOIN veiculo v ON v.id = a.veiculo_id AND v.ativo = TRUE
@@ -20,6 +21,13 @@ const BASE = `
         WHERE i.veiculo_id = a.veiculo_id
           AND i.tipo = a.tipo
           AND i.data_validade = a.data_vencimento
+    )
+    AND a.dias_antecedencia = (
+        SELECT MIN(a2.dias_antecedencia)
+        FROM alerta a2
+        WHERE a2.veiculo_id = a.veiculo_id
+          AND a2.tipo = a.tipo
+          AND a2.data_vencimento = a.data_vencimento
     )
 `;
 

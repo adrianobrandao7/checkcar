@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Alertas | CHECKCAR</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+
+<body class="app-carregando">
+
+    <main id="conteudo" class="conteudo">
+
+        <div class="pagina-cabecalho">
+            <div>
+                <h1 class="pagina-titulo">Alertas</h1>
+                <p class="pagina-subtitulo">
+                    Avisos 30, 15, 7 e 1 dia antes do vencimento e no dia, para cada item vigente.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="botao-verificar">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Verificar agora
+                </button>
+                <button type="button" class="btn btn-primary" id="botao-todos">
+                    <i class="bi bi-check2-all" aria-hidden="true"></i> Marcar todos como lidos
+                </button>
+            </div>
+        </div>
+
+        <div id="aviso-pagina" class="alert mt-4 d-none"></div>
+
+        <div class="barra-ferramentas">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="busca">
+                    <label for="busca" class="visually-hidden">Buscar alerta</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="busca"
+                        placeholder="Buscar por placa, transportadora ou item"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="form-check form-switch ms-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="so-nao-lidos" checked>
+                    <label class="form-check-label" for="so-nao-lidos">Só não lidos</label>
+                </div>
+            </div>
+            <span class="contagem-lista" id="contagem"></span>
+        </div>
+
+        <section class="bloco" aria-label="Lista de alertas">
+            <ul class="lista-docs" id="lista"></ul>
+            <p class="lista-vazia" id="vazio">Carregando...</p>
+        </section>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/util.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/menu.js"></script>
+    <script src="/js/alertas.js"></script>
+</body>
+</html>

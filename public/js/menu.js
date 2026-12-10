@@ -2,7 +2,7 @@
     const MENUS = {
         ADMIN_SUPER: [
             { rotulo: 'Painel', href: '/index.html', icone: 'bi-speedometer2', pronto: true },
-            { rotulo: 'Alertas', href: '/alertas.html', icone: 'bi-bell', pronto: false },
+            { rotulo: 'Alertas', href: '/alertas.html', icone: 'bi-bell', pronto: true },
             { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: true },
             { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: true },
             { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: true },
@@ -14,7 +14,7 @@
         ? '/index.html'
         : window.location.pathname;
 
-    function htmlMenu(itens) {
+       function htmlMenu(itens) {
         const linhas = itens.map((item) => {
             const miolo =
                 `<i class="bi ${item.icone}" aria-hidden="true"></i><span>${item.rotulo}</span>`;
@@ -24,10 +24,14 @@
                     '<span class="visually-hidden">(em breve)</span></span></li>';
             }
 
+            const contador = item.contador
+                ? '<span class="menu-contador d-none" data-contador="alertas" title="Alertas não lidos"></span>'
+                : '';
+
             const ativo = item.href === caminho;
 
             return `<li><a class="menu-link${ativo ? ' ativo' : ''}" href="${item.href}"` +
-                `${ativo ? ' aria-current="page"' : ''}>${miolo}</a></li>`;
+                `${ativo ? ' aria-current="page"' : ''}>${miolo}${contador}</a></li>`;
         });
 
         return `<ul class="menu-lista">${linhas.join('')}</ul>`;
@@ -101,6 +105,22 @@
         window.location.href = '/login.html';
     }
 
+        // Atualiza o contador de alertas não lidos do menu
+    async function atualizarContadorAlertas() {
+        try {
+            const { nao_lidos } = await api('/api/admin/alertas/resumo');
+
+            document.querySelectorAll('[data-contador="alertas"]').forEach((marca) => {
+                marca.textContent = nao_lidos > 99 ? '99+' : nao_lidos;
+                marca.classList.toggle('d-none', nao_lidos === 0);
+            });
+        } catch (erro) {
+            // O contador é só um complemento; se falhar, o menu segue normal
+        }
+    }
+
+    window.atualizarContadorAlertas = atualizarContadorAlertas;
+
     async function iniciar() {
         const conteudo = document.getElementById('conteudo');
         let usuario;
@@ -122,6 +142,10 @@
         const itens = MENUS[usuario.perfil] || [];
 
         montarEstrutura(usuario, itens);
+
+                if (usuario.perfil === 'ADMIN_SUPER') {
+            atualizarContadorAlertas();
+        }
 
         if (itens.length === 0) {
             conteudo.innerHTML =
