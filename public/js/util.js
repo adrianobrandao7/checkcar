@@ -87,3 +87,22 @@ function formatarWhatsapp(valor) {
 
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
+
+// 52120 vira "51 KB"; 1500000 vira "1,4 MB"
+function formatarTamanho(bytes) {
+    const n = Number(bytes);
+
+    if (!Number.isFinite(n) || n < 0) {
+        return '';
+    }
+
+    if (n < 1024) {
+        return `${n} B`;
+    }
+
+    if (n < 1024 * 1024) {
+        return `${Math.round(n / 1024)} KB`;
+    }
+
+    return `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}

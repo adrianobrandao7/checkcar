@@ -61,18 +61,22 @@
             TIPOS.indexOf(a.tipo) - TIPOS.indexOf(b.tipo);
     }
 
-    function linhaItem(item) {
+      function linhaItem(item) {
         let selo;
         let detalhe;
 
         if (item.status === 'SEM_CADASTRO') {
             selo = '<span class="selo selo-pendente">Sem cadastro</span>';
-            detalhe = 'Nenhum documento vigente';
+            detalhe = item.tipo === 'VISTORIA'
+                ? 'Nenhuma vistoria vigente'
+                : '<a href="/documentos.html?novo=1' +
+                  `&veiculo_id=${encodeURIComponent(item.veiculo.id)}` +
+                  `&tipo=${encodeURIComponent(item.tipo)}">Cadastrar documento</a>`;
         } else {
             const classe = item.status === 'VENCIDO' ? 'selo-vencido' : 'selo-alerta';
 
             selo = `<span class="selo ${classe}">${escapar(descreverValidade(item.dias))}</span>`;
-            detalhe = `Validade ${formatarData(item.validade)}`;
+            detalhe = escapar(`Validade ${formatarData(item.validade)}`);
         }
 
         return `
@@ -82,7 +86,7 @@
                     <div class="item-titulo">${escapar(NOMES_ITEM[item.tipo] || item.tipo)}</div>
                     <div class="item-sub">${escapar(item.veiculo.transportadora_nome)}</div>
                 </div>
-                <div class="item-situacao">${selo}<small>${escapar(detalhe)}</small></div>
+                <div class="item-situacao">${selo}<small>${detalhe}</small></div>
             </li>`;
     }
 
