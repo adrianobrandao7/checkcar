@@ -8,7 +8,10 @@ const router = express.Router();
 router.use(autenticar, permitirPerfis('ADMIN_SUPER'));
 
 router.get('/', vistoriaController.listar);
+router.get('/busca', vistoriaController.pesquisar);
 router.get('/:id', vistoriaController.buscar);
 router.post('/', vistoriaController.criar);
+router.put('/:id', vistoriaController.atualizar);
+router.delete('/:id', vistoriaController.excluir);
 
 module.exports = router;

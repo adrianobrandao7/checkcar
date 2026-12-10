@@ -53,6 +53,12 @@
                     >
                 </div>
                 <div class="filtro">
+                    <label for="filtro-transportadora" class="visually-hidden">Filtrar por transportadora</label>
+                    <select class="form-select" id="filtro-transportadora">
+                        <option value="">Todas as transportadoras</option>
+                    </select>
+                </div>
+                <div class="filtro">
                     <label for="filtro-situacao" class="visually-hidden">Filtrar por situação</label>
                     <select class="form-select" id="filtro-situacao">
                         <option value="">Todas as situações</option>
@@ -72,11 +78,21 @@
         <section class="bloco" aria-label="Lista de vistorias">
             <ul class="lista-docs" id="lista"></ul>
             <p class="lista-vazia" id="vazio">Carregando...</p>
+
+            <nav class="paginacao d-none" id="paginacao" aria-label="Paginação">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-anterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                </button>
+                <span id="pag-info"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-proxima">
+                    Próxima <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
         </section>
 
     </main>
 
-    <!-- Cadastro e renovação -->
+    <!-- Cadastro, renovação e edição -->
     <div class="modal fade" id="modal-vistoria" tabindex="-1"
         aria-labelledby="modal-titulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -90,9 +106,26 @@
                 <div class="modal-body">
                     <div id="aviso-form" class="alert alert-danger d-none" role="alert"></div>
 
-                    <div class="mb-3">
-                        <label for="campo-veiculo" class="form-label">Veículo</label>
-                        <select class="form-select" id="campo-veiculo" required></select>
+                    <!-- Escolha do veículo (busca no servidor) -->
+                    <div class="mb-3" id="grupo-busca-veiculo">
+                        <label for="busca-veiculo" class="form-label">Veículo</label>
+                        <input type="search" class="form-control" id="busca-veiculo"
+                            placeholder="Digite a placa ou o nome da transportadora"
+                            autocomplete="off">
+                        <div class="list-group mt-2 d-none" id="resultados-veiculo" aria-live="polite"></div>
+                    </div>
+
+                    <!-- Veículo escolhido -->
+                    <div class="mb-3 d-none" id="grupo-veiculo-escolhido">
+                        <div class="form-label">Veículo</div>
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <span class="placa-mini" id="escolhido-placa"></span>
+                                <div class="item-sub mt-1" id="escolhido-empresa"></div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                id="trocar-veiculo">Trocar</button>
+                        </div>
                     </div>
 
                     <div class="row g-3 mb-3">
@@ -117,6 +150,32 @@
                     <button type="submit" class="btn btn-primary" id="botao-salvar">Salvar vistoria</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Exclusão -->
+    <div class="modal fade" id="modal-excluir" tabindex="-1"
+        aria-labelledby="excluir-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 fw-bold" id="excluir-titulo">Excluir vistoria</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="aviso-excluir" class="alert alert-danger d-none" role="alert"></div>
+                    <p id="excluir-texto"></p>
+                    <p class="fw-semibold mb-0">Esta ação não pode ser desfeita.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary"
+                        data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="excluir-confirmar">
+                        Excluir vistoria
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

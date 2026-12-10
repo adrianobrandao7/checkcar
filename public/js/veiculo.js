@@ -151,6 +151,7 @@
         const vigente = vistorias.find((v) => v.situacao === 'VIGENTE');
         const anteriores = vistorias.filter((v) => v.situacao !== 'VIGENTE');
         const destino = `/vistorias.html?novo=1&veiculo_id=${encodeURIComponent(veiculoId)}`;
+        const gerenciar = `/vistorias.html?busca=${encodeURIComponent(veiculo.placa)}&historico=1`;
 
         let seloTopo;
         let corpo;
@@ -162,8 +163,9 @@
                     <div><dt>Realizada em</dt><dd>${escapar(formatarData(vigente.data_vistoria))}</dd></div>
                     <div><dt>Validade</dt><dd>${escapar(formatarData(vigente.data_validade))}</dd></div>
                 </dl>
-                <div class="cartao-acoes">
+              <div class="cartao-acoes">
                     <a class="btn btn-primary btn-sm" href="${destino}">Renovar</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="${gerenciar}">Editar ou excluir</a>
                 </div>`;
         } else {
             seloTopo = '<span class="selo selo-pendente">Sem cadastro</span>';
