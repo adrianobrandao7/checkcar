@@ -1098,3 +1098,60 @@ a.menu-link:hover {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ===== Relatório ===== */
+
+.tabela-relatorio {
+    margin-top: 1.5rem;
+    background: #FFFFFF;
+    border: 1px solid var(--ck-linha);
+    border-radius: var(--bs-border-radius-lg);
+    overflow: hidden;
+}
+
+.relatorio {
+    --bs-table-bg: transparent;
+    margin: 0;
+}
+
+.relatorio th {
+    padding: 0.75rem 1rem;
+    background: var(--ck-fundo);
+    color: var(--ck-tinta);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.relatorio td {
+    padding: 0.5rem 1rem;
+}
+
+.relatorio td.cel {
+    min-width: 9.5rem;
+    border: 3px solid #FFFFFF;
+    border-radius: 8px;
+}
+
+.cel-data {
+    display: block;
+    font-weight: 800;
+}
+
+.cel-estado {
+    display: block;
+    font-size: 0.8125rem;
+}
+
+.cel-ok { background: var(--ck-ok-fundo); color: var(--ck-ok-texto); }
+.cel-alerta { background: var(--ck-alerta-fundo); color: var(--ck-alerta-texto); }
+.cel-vencido { background: var(--ck-vencido-fundo); color: var(--ck-vencido-texto); }
+.cel-pendente { background: #E7EAF0; color: #3E4757; }
+
+.relatorio .item-sub {
+    white-space: nowrap;
+}
+
+.resumo-relatorio {
+    margin-top: 1.5rem;
+}

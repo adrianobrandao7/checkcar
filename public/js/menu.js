@@ -6,7 +6,8 @@
             { rotulo: 'Transportadoras', href: '/transportadoras.html', icone: 'bi-building', pronto: true },
             { rotulo: 'Veículos', href: '/veiculos.html', icone: 'bi-bus-front', pronto: true },
             { rotulo: 'Documentos', href: '/documentos.html', icone: 'bi-file-earmark-text', pronto: true, alias: ['/veiculo.html'] },
-            { rotulo: 'Vistorias', href: '/vistorias.html', icone: 'bi-clipboard-check', pronto: true }
+            { rotulo: 'Vistorias', href: '/vistorias.html', icone: 'bi-clipboard-check', pronto: true },
+            { rotulo: 'Relatório', href: '/relatorio.html', icone: 'bi-file-earmark-bar-graph', pronto: true }
         ]
     };
 

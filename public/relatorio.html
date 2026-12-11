@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Relatório | CHECKCAR</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+
+<body class="app-carregando">
+
+    <main id="conteudo" class="conteudo">
+
+        <div class="pagina-cabecalho">
+            <div>
+                <h1 class="pagina-titulo">Relatório</h1>
+                <p class="pagina-subtitulo">
+                    Vencimento de CRLV, laudo, licença, apólice e vistoria de cada veículo.
+                </p>
+            </div>
+            <button type="button" class="btn btn-primary" id="botao-pdf">
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Baixar PDF
+            </button>
+        </div>
+
+        <div id="aviso-pagina" class="alert mt-4 d-none"></div>
+
+        <div class="barra-ferramentas">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+                <div class="busca">
+                    <label for="busca" class="visually-hidden">Buscar veículo</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="busca"
+                        placeholder="Buscar por placa, RENAVAM ou transportadora"
+                        autocomplete="off"
+                    >
+                </div>
+                <div class="filtro" id="grupo-transportadora">
+                    <label for="filtro-transportadora" class="visually-hidden">Filtrar por transportadora</label>
+                    <select class="form-select" id="filtro-transportadora">
+                        <option value="">Todas as transportadoras</option>
+                    </select>
+                </div>
+                <div class="filtro">
+                    <label for="filtro-tipo" class="visually-hidden">Filtrar por item</label>
+                    <select class="form-select" id="filtro-tipo">
+                        <option value="">Todos os itens</option>
+                    </select>
+                </div>
+                <div class="filtro">
+                    <label for="filtro-situacao" class="visually-hidden">Filtrar por situação</label>
+                    <select class="form-select" id="filtro-situacao">
+                        <option value="">Todas as situações</option>
+                        <option value="VENCIDO">Com item vencido</option>
+                        <option value="A_VENCER">Com item vencendo em até 30 dias</option>
+                        <option value="SEM_CADASTRO">Com item sem cadastro</option>
+                        <option value="EM_DIA">Tudo em dia</option>
+                    </select>
+                </div>
+            </div>
+            <span class="contagem-lista" id="contagem"></span>
+        </div>
+
+        <section class="bloco resumo-relatorio" aria-labelledby="titulo-resumo">
+            <div class="bloco-cabecalho">
+                <h2 id="titulo-resumo">Itens dos veículos listados</h2>
+                <span id="resumo-total"></span>
+            </div>
+            <div class="situacao-corpo">
+                <div class="situacao-numeros">
+                    <div class="numero numero-vencido">
+                        <strong id="n-vencido">-</strong>
+                        <span>Vencidos</span>
+                    </div>
+                    <div class="numero numero-alerta">
+                        <strong id="n-alerta">-</strong>
+                        <span>Vencem em até 30 dias</span>
+                    </div>
+                    <div class="numero numero-ok">
+                        <strong id="n-ok">-</strong>
+                        <span>Em dia</span>
+                    </div>
+                    <div class="numero numero-pendente">
+                        <strong id="n-pendente">-</strong>
+                        <span>Sem cadastro</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="tabela-relatorio" aria-label="Vencimentos por veículo">
+            <div class="table-responsive">
+                <table class="table relatorio align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Veículo</th>
+                            <th scope="col">CRLV</th>
+                            <th scope="col">Laudo técnico</th>
+                            <th scope="col">Licença de viagem</th>
+                            <th scope="col">Apólice</th>
+                            <th scope="col">Vistoria</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpo"></tbody>
+                </table>
+            </div>
+            <p class="lista-vazia" id="vazio">Carregando...</p>
+
+            <nav class="paginacao d-none" id="paginacao" aria-label="Paginação">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-anterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                </button>
+                <span id="pag-info"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="pag-proxima">
+                    Próxima <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
+        </section>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/util.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/menu.js"></script>
+    <script src="/js/relatorio.js"></script>
+</body>
+</html>
